@@ -28,6 +28,22 @@ jobs:
           python-version: "3.12"
       - run: python -B -m unittest discover -s scripts
 
+  verify-api:
+    if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: YouTube APIから取得できることだけを確認（公開なし）
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+        run: python scripts/update_videos.py --output "$RUNNER_TEMP/zundou-videos.json"
+
   build:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: test

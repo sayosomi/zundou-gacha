@@ -17,6 +17,10 @@ GitHub Actions は毎週月曜 10:00（日本時間）に、公式の [YouTube D
 
 GitHub Free で GitHub Pages を使うには公開リポジトリが必要です。現在の公開範囲を変える前に、[GitHub Pages の公式ドキュメント](https://docs.github.com/ja/pages/getting-started-with-github-pages/what-is-github-pages)を確認してください。
 
+## 公開せずにAPIキーを確認する
+
+このワークフローを **Actions** から手動実行し、`main` 以外の作業ブランチを選ぶと、YouTube APIからの取得のみを確認します。ファイルはランナーの一時領域だけに生成し、Pagesへの公開やコミットは行いません。
+
 ## ローカルで確認する
 
 ローカルで実データを表示するには、環境変数 `YOUTUBE_API_KEY` を設定してから、リポジトリのルートで次を実行します。ブラウザでは <http://localhost:8000/> を開いてください。`file://` で直接開くと動画一覧を取得できません。
