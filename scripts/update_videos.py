@@ -16,6 +16,7 @@ API_BASE = "https://www.googleapis.com/youtube/v3"
 CHANNEL_HANDLE = "@zundo-ch"
 KEYWORDS = ("エクササイズ", "脂肪燃焼", "ストレッチ")
 PAGE_SIZE = 50
+MIN_EXCLUDED_DURATION_SECONDS = 120
 EXCLUSIONS = Path(__file__).resolve().parents[1] / "excluded-video-ids.txt"
 VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 DURATION = re.compile(
@@ -117,7 +118,12 @@ def build_catalogue(get, excluded=()):
             snippet = video.get("snippet", {})
             title = snippet.get("title")
             duration = duration_seconds(video.get("contentDetails", {}).get("duration"))
-            if not title or not duration or duration <= 60 or not any(k in title for k in KEYWORDS):
+            if (
+                not title
+                or duration is None
+                or duration <= MIN_EXCLUDED_DURATION_SECONDS
+                or not any(keyword in title for keyword in KEYWORDS)
+            ):
                 continue
             if snippet.get("liveBroadcastContent") in ("live", "upcoming"):
                 continue

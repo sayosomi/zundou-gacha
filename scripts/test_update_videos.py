@@ -23,14 +23,14 @@ def sample(video_id, title="エクササイズ 難易度★ 3", duration="PT2M5S
 class CatalogueTests(unittest.TestCase):
     def test_cli_regenerates_from_all_pages_and_controls_visibility(self):
         ids = [f"x{number:010}" for number in range(56)]
-        omitted, short, unrelated, deleted, private, live, minute_plus = ids[-7:]
+        omitted, short, unrelated, deleted, private, live, two_minutes_plus = ids[-7:]
         videos = {key: sample(key) for key in ids}
-        videos[short] = sample(short, duration="PT1M")
+        videos[short] = sample(short, duration="PT2M")
         videos[unrelated] = sample(unrelated, title="お知らせ")
         del videos[deleted]
         videos[private] = sample(private, privacy="private")
         videos[live] = sample(live, live="live")
-        videos[minute_plus] = sample(minute_plus, title="ストレッチ 新タイトル", duration="PT1M1S")
+        videos[two_minutes_plus] = sample(two_minutes_plus, title="ストレッチ 新タイトル", duration="PT2M1S")
         api_paths = []
 
         def response(url, *, timeout):
@@ -77,12 +77,12 @@ class CatalogueTests(unittest.TestCase):
             entries = json.loads(output.read_text(encoding="utf-8"))
 
         self.assertEqual(api_paths, ["channels", "playlistItems", "playlistItems", "videos", "videos"])
-        self.assertEqual([item["youtubeId"] for item in entries], ids[:-7] + [minute_plus])
+        self.assertEqual([item["youtubeId"] for item in entries], ids[:-7] + [two_minutes_plus])
         self.assertEqual(entries[0], {
             "youtubeId": ids[0], "title": "エクササイズ 難易度★ 3", "difficulty": 3, "durationSec": 125,
         })
         self.assertEqual(entries[-1], {
-            "youtubeId": minute_plus, "title": "ストレッチ 新タイトル", "difficulty": None, "durationSec": 61,
+            "youtubeId": two_minutes_plus, "title": "ストレッチ 新タイトル", "difficulty": None, "durationSec": 121,
         })
 
     def test_missing_key_and_api_http_error_do_not_publish_or_reveal_key(self):
@@ -120,7 +120,7 @@ class CatalogueTests(unittest.TestCase):
 
     def test_youtube_duration(self):
         for text, expected in {
-            "PT1M": 60, "PT1M1S": 61, "PT2H3M4S": 7384, "P1DT1S": 86401, "P0D": 0,
+            "PT1M": 60, "PT2M": 120, "PT2M1S": 121, "PT2H3M4S": 7384, "P1DT1S": 86401, "P0D": 0,
             "P": None, "3m": None, None: None,
         }.items():
             with self.subTest(value=text):
