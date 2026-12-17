@@ -78,6 +78,9 @@ CHECKS = r"""
       ensure(document.querySelector('.chip[data-v="3"]').getAttribute('aria-pressed')==='true','saved difficulty restored after reload');
       ensure(document.querySelector('#favOnly').checked,'saved favorites-only control restored after reload');
       ensure(localStorage.getItem('zundou-favorites')==='["first","third"]','both favorite IDs restored after reload');
+      document.querySelector('#draw').click();
+      const query=new URL(document.querySelector('#yt').src).searchParams;
+      ensure(!query.has('start')&&!query.has('end')&&!document.querySelector('#exerciseOnly').checked,'full-playback preference is restored');
     }else{
       ensure(count()===2,'legacy 3–4 minutes excludes 180 and 241 while accepting 181 and 240');
       ensure(value('durationMinText')==='3:01'&&value('durationMaxText')==='4:00','visible exact limits');
@@ -119,6 +122,19 @@ CHECKS = r"""
       document.querySelector('.chip[data-v="2"]').click();
       document.querySelector('.chip[data-v="3"]').click();
       ensure(count()===1,'all filter categories applied together');
+      const playerQuery=()=>new URL(document.querySelector('#yt').src).searchParams;
+      document.querySelector('#draw').click();
+      ensure(playerQuery().get('start')==='8'&&playerQuery().get('end')==='215','exercise chapter passed to official player');
+      ensure(document.querySelector('#openApp').href==='https://www.youtube.com/watch?v=third','external YouTube link keeps full video');
+      ensure(document.querySelector('#meta').textContent.includes('0:08〜3:35'),'exercise interval is displayed');
+      document.querySelector('#exerciseOnly').click();
+      ensure(!playerQuery().has('start')&&!playerQuery().has('end')&&playerQuery().get('autoplay')==='0','full playback can be restored without surprise autoplay');
+      reset.click();
+      document.querySelector('.chip[data-v="3"]').click();
+      document.querySelector('#draw').click();
+      ensure(document.querySelector('#title').textContent==='first'&&document.querySelector('#exerciseOnlyOption').hidden&&!playerQuery().has('start'),'unmarked video remains playable in full');
+      input(lower,181);input(upper,240);
+      document.querySelector('.chip[data-v="3"]').click();
       sessionStorage.setItem('duration-test-reloading','yes');
       location.reload();
       return;
@@ -156,7 +172,7 @@ class DurationSliderTests(unittest.TestCase):
             (folder / "index.html").write_text(
                 source.replace(
                     "<head>",
-                    "<head>\n<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'unsafe-inline'\">",
+                    "<head>\n<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'unsafe-inline'; frame-src 'none'\">",
                 ).replace("<body>", "<body>\n" + INIT).replace("</body>", CHECKS + "\n</body>"),
                 encoding="utf-8",
             )
@@ -166,6 +182,7 @@ class DurationSliderTests(unittest.TestCase):
                     ("first", 180, None), ("second", 181, 2), ("third", 240, 3), ("fourth", 241, 3)
                 )
             ]
+            data[2]['exerciseSegment'] = {'startSec': 8, 'endSec': 215}
             (folder / "videos.json").write_text(json.dumps(data), encoding="utf-8")
             handler = functools.partial(SilentHandler, directory=folder)
             server = cleanup.enter_context(http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler))

@@ -21,12 +21,32 @@ def sample(video_id, title="エクササイズ 難易度★ 3", duration="PT2M5S
 
 
 class CatalogueTests(unittest.TestCase):
+    def test_segment_accepts_explicit_chapter_pairs_only(self):
+        sample = '00:00 オープニング\n00:04 「ファミコン元気玉」スタート\n10:58 エンディングトーク'
+        self.assertEqual(update.exercise_segment(sample, 690), {"startSec": 4, "endSec": 658})
+        self.assertEqual(update.exercise_segment('０：００ OP\n０：０８ 運動開始\n１：０３：５０ ED', 3900), {
+            "startSec": 8, "endSec": 3830,
+        })
+        for invalid in (
+            None,
+            "0:00 オープニング\n0:06 曲スタート",
+            "0:00 オープニング\n0:06 チュートリアルスタート\n3:00 エンディング",
+            "0:00 オープニング\n0:06 曲スタート\n0:07 本編開始\n3:00 エンディング",
+            "0:00 オープニング\n0:06 曲スタート\n10:59 エンディング\n10:58 ED",
+            "0:00 オープニング\n0:60 曲スタート\n10:58 ED",
+            sample.replace('10:58', '12:00'),
+            "動画は 0:00 オープニング\n0:07 運動開始\n3:00 エンディング",
+        ):
+            with self.subTest(invalid=invalid):
+                self.assertIsNone(update.exercise_segment(invalid, 690))
+
     def test_cli_uses_only_curated_playlist_and_preserves_short_exercises(self):
         ids = [f"x{number:010}" for number in range(56)]
         zero, short, unlabelled, deleted, private, live, upcoming = ids[-7:]
         videos = {key: sample(key) for key in ids}
         videos[zero] = sample(zero, duration="PT0S")
         videos[short] = sample(short, duration="PT1M30S")
+        videos[short]["snippet"]["description"] = "0:00 オープニング\n0:04 運動開始\n1:12 ED\n機密ではないが公開不要な概要欄"
         videos[unlabelled] = sample(unlabelled, title="曲名だけの動画", duration="PT2M")
         del videos[deleted]
         videos[private] = sample(private, privacy="private")
@@ -80,6 +100,8 @@ class CatalogueTests(unittest.TestCase):
             "youtubeId": ids[0], "title": "エクササイズ 難易度★ 3", "difficulty": 3, "durationSec": 125,
         })
         self.assertEqual(entries[-2]["durationSec"], 90)
+        self.assertEqual(entries[-2]["exerciseSegment"], {"startSec": 4, "endSec": 72})
+        self.assertNotIn("description", entries[-2])
         self.assertEqual(entries[-1], {
             "youtubeId": unlabelled, "title": "曲名だけの動画", "difficulty": None, "durationSec": 120,
         })
