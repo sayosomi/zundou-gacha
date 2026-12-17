@@ -13,11 +13,9 @@ from urllib.parse import urlencode
 from urllib.request import urlopen
 
 API_BASE = "https://www.googleapis.com/youtube/v3"
-CHANNEL_HANDLE = "@zundo-ch"
-KEYWORDS = ("エクササイズ", "脂肪燃焼", "ストレッチ")
+# The channel's curated exercise playlist, not the automatic uploads list.
+PLAYLIST_ID = "PLxYqNbPo2qCC8crguBmK0M2EKJIR0aopM"
 PAGE_SIZE = 50
-MIN_EXCLUDED_DURATION_SECONDS = 120
-EXCLUSIONS = Path(__file__).resolve().parents[1] / "excluded-video-ids.txt"
 VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
 DURATION = re.compile(
     r"P(?:(?P<days>[0-9]+)D)?"
@@ -62,50 +60,28 @@ def duration_seconds(value):
     )
 
 
-def upload_ids(get):
-    channels = get("channels", part="contentDetails", forHandle=CHANNEL_HANDLE)["items"]
-    if len(channels) != 1:
-        raise CatalogueError(f"YouTube channel {CHANNEL_HANDLE} was not resolved uniquely.")
-    try:
-        uploads = channels[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-    except (KeyError, TypeError):
-        raise CatalogueError(f"No uploads playlist returned for {CHANNEL_HANDLE}.") from None
-    if not isinstance(uploads, str) or not uploads:
-        raise CatalogueError(f"No uploads playlist returned for {CHANNEL_HANDLE}.")
-
+def playlist_video_ids(get):
     ids = {}
     visited_tokens = set()
     page = {}
     while True:
-        response = get("playlistItems", part="contentDetails", playlistId=uploads, maxResults=PAGE_SIZE, **page)
+        response = get("playlistItems", part="contentDetails", playlistId=PLAYLIST_ID, maxResults=PAGE_SIZE, **page)
         for item in response["items"]:
             video_id = item.get("contentDetails", {}).get("videoId")
             if not isinstance(video_id, str) or not VIDEO_ID.fullmatch(video_id):
-                raise CatalogueError("YouTube uploads playlist returned an item with an invalid video ID.")
+                raise CatalogueError("YouTube exercise playlist returned an item with an invalid video ID.")
             ids[video_id] = None
         token = response.get("nextPageToken")
         if not token:
             return list(ids)
         if not isinstance(token, str) or token in visited_tokens:
-            raise CatalogueError("YouTube uploads playlist returned an invalid pagination token.")
+            raise CatalogueError("YouTube exercise playlist returned an invalid pagination token.")
         visited_tokens.add(token)
         page = {"pageToken": token}
 
 
-def read_exclusions(path):
-    ids = set()
-    for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-        video_id = line.partition("#")[0].strip()
-        if not video_id:
-            continue
-        if not VIDEO_ID.fullmatch(video_id):
-            raise CatalogueError(f"{path.name}:{number}: expected a YouTube video ID, not a URL.")
-        ids.add(video_id)
-    return ids
-
-
-def build_catalogue(get, excluded=()):
-    ids = [video_id for video_id in upload_ids(get) if video_id not in excluded]
+def build_catalogue(get):
+    ids = playlist_video_ids(get)
     catalogue = []
     for offset in range(0, len(ids), PAGE_SIZE):
         batch = ids[offset : offset + PAGE_SIZE]
@@ -118,12 +94,7 @@ def build_catalogue(get, excluded=()):
             snippet = video.get("snippet", {})
             title = snippet.get("title")
             duration = duration_seconds(video.get("contentDetails", {}).get("duration"))
-            if (
-                not title
-                or duration is None
-                or duration <= MIN_EXCLUDED_DURATION_SECONDS
-                or not any(keyword in title for keyword in KEYWORDS)
-            ):
+            if not isinstance(title, str) or not title.strip() or duration is None or duration <= 0:
                 continue
             if snippet.get("liveBroadcastContent") in ("live", "upcoming"):
                 continue
@@ -162,8 +133,7 @@ def main(argv=None, environ=None):
         print("YOUTUBE_API_KEY is missing; configure the YouTube Data API v3 key before refreshing.", file=sys.stderr)
         return 1
     try:
-        excluded = read_exclusions(EXCLUSIONS)
-        catalogue = build_catalogue(lambda resource, **params: youtube_get(api_key, resource, **params), excluded)
+        catalogue = build_catalogue(lambda resource, **params: youtube_get(api_key, resource, **params))
         write_catalogue(args.output, catalogue)
     except CatalogueError as error:
         print(error, file=sys.stderr)

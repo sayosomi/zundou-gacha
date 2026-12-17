@@ -21,16 +21,17 @@ def sample(video_id, title="エクササイズ 難易度★ 3", duration="PT2M5S
 
 
 class CatalogueTests(unittest.TestCase):
-    def test_cli_regenerates_from_all_pages_and_controls_visibility(self):
+    def test_cli_uses_only_curated_playlist_and_preserves_short_exercises(self):
         ids = [f"x{number:010}" for number in range(56)]
-        omitted, short, unrelated, deleted, private, live, two_minutes_plus = ids[-7:]
+        zero, short, unlabelled, deleted, private, live, upcoming = ids[-7:]
         videos = {key: sample(key) for key in ids}
-        videos[short] = sample(short, duration="PT2M")
-        videos[unrelated] = sample(unrelated, title="お知らせ")
+        videos[zero] = sample(zero, duration="PT0S")
+        videos[short] = sample(short, duration="PT1M30S")
+        videos[unlabelled] = sample(unlabelled, title="曲名だけの動画", duration="PT2M")
         del videos[deleted]
         videos[private] = sample(private, privacy="private")
         videos[live] = sample(live, live="live")
-        videos[two_minutes_plus] = sample(two_minutes_plus, title="ストレッチ 新タイトル", duration="PT2M1S")
+        videos[upcoming] = sample(upcoming, live="upcoming")
         api_paths = []
 
         def response(url, *, timeout):
@@ -40,11 +41,9 @@ class CatalogueTests(unittest.TestCase):
             data = parse_qs(path.query)
             self.assertEqual(data.pop("key"), ["placeholder-fixture-key"])
             api_paths.append(resource)
-            if resource == "channels":
-                self.assertEqual(data, {"part": ["contentDetails"], "forHandle": ["@zundo-ch"]})
-                payload = {"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "uploads-id"}}}]}
-            elif resource == "playlistItems":
-                self.assertEqual(data["playlistId"], ["uploads-id"])
+            if resource == "playlistItems":
+                self.assertEqual(data["playlistId"], ["PLxYqNbPo2qCC8crguBmK0M2EKJIR0aopM"])
+                self.assertEqual(data["part"], ["contentDetails"])
                 self.assertEqual(data["maxResults"], ["50"])
                 second_page = data.get("pageToken") == ["second"]
                 # YouTube page ordering is authoritative, even if videos.list returns a different order.
@@ -56,8 +55,10 @@ class CatalogueTests(unittest.TestCase):
                 batch = data["id"][0].split(",")
                 self.assertLessEqual(len(batch), 50)
                 self.assertEqual(data["part"], ["snippet,contentDetails,status"])
-                self.assertNotIn(omitted, batch)
-                payload = {"items": [videos[key] for key in reversed(batch) if key in videos]}
+                payload = {"items": [
+                    *[videos[key] for key in reversed(batch) if key in videos],
+                    sample("unlisted999", title="リスト外 エクササイズ"),
+                ]}
             else:
                 self.fail(f"unexpected endpoint: {resource}")
             return io.StringIO(json.dumps(payload))
@@ -66,23 +67,21 @@ class CatalogueTests(unittest.TestCase):
             root = Path(directory)
             output = root / "videos.json"
             output.write_text('[{"youtubeId":"no-longer-public","title":"Old"}]', encoding="utf-8")
-            denylist = root / "excluded-video-ids.txt"
-            denylist.write_text(f"# comment\n\n{omitted} # selected by owner\n", encoding="utf-8")
             with (
-                patch.object(update, "EXCLUSIONS", denylist),
                 patch.object(update, "urlopen", side_effect=response),
                 redirect_stdout(io.StringIO()),
             ):
                 self.assertEqual(update.main(["--output", str(output)], {"YOUTUBE_API_KEY": "placeholder-fixture-key"}), 0)
             entries = json.loads(output.read_text(encoding="utf-8"))
 
-        self.assertEqual(api_paths, ["channels", "playlistItems", "playlistItems", "videos", "videos"])
-        self.assertEqual([item["youtubeId"] for item in entries], ids[:-7] + [two_minutes_plus])
+        self.assertEqual(api_paths, ["playlistItems", "playlistItems", "videos", "videos"])
+        self.assertEqual([item["youtubeId"] for item in entries], ids[:-7] + [short, unlabelled])
         self.assertEqual(entries[0], {
             "youtubeId": ids[0], "title": "エクササイズ 難易度★ 3", "difficulty": 3, "durationSec": 125,
         })
+        self.assertEqual(entries[-2]["durationSec"], 90)
         self.assertEqual(entries[-1], {
-            "youtubeId": two_minutes_plus, "title": "ストレッチ 新タイトル", "difficulty": None, "durationSec": 121,
+            "youtubeId": unlabelled, "title": "曲名だけの動画", "difficulty": None, "durationSec": 120,
         })
 
     def test_missing_key_and_api_http_error_do_not_publish_or_reveal_key(self):
@@ -103,8 +102,6 @@ class CatalogueTests(unittest.TestCase):
 
     def test_no_public_matches_does_not_publish_an_empty_catalogue(self):
         def no_matches(resource, **params):
-            if resource == "channels":
-                return {"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "uploads-id"}}}]}
             if resource == "playlistItems":
                 return {"items": [{"contentDetails": {"videoId": "abcdefghijk"}}]}
             return {"items": []}
@@ -113,8 +110,6 @@ class CatalogueTests(unittest.TestCase):
 
     def test_invalid_upstream_video_id_is_not_sent_to_catalogue(self):
         def get(resource, **params):
-            if resource == "channels":
-                return {"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "uploads-id"}}}]}
             if resource == "playlistItems":
                 return {"items": [{"contentDetails": {"videoId": "not-a-video-id"}}]}
             self.fail("invalid video IDs must not reach the metadata request")
@@ -122,12 +117,16 @@ class CatalogueTests(unittest.TestCase):
         with self.assertRaisesRegex(update.CatalogueError, "invalid video ID"):
             update.build_catalogue(get)
 
-    def test_invalid_denylist_reports_the_line(self):
-        with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "excluded-video-ids.txt"
-            path.write_text("# comment\nhttps://youtube.com/watch?v=abcdefghijk\n", encoding="utf-8")
-            with self.assertRaisesRegex(update.CatalogueError, "excluded-video-ids.txt:2:"):
-                update.read_exclusions(path)
+    def test_repeated_pagination_token_fails_before_fetching_metadata(self):
+        def get(resource, **params):
+            self.assertEqual(resource, "playlistItems")
+            return {
+                "items": [{"contentDetails": {"videoId": "abcdefghijk"}}],
+                "nextPageToken": "repeated",
+            }
+
+        with self.assertRaisesRegex(update.CatalogueError, "invalid pagination token"):
+            update.build_catalogue(get)
 
     def test_youtube_duration(self):
         for text, expected in {

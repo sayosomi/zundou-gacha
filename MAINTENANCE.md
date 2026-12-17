@@ -2,11 +2,11 @@
 
 ## 動画一覧の更新
 
-GitHub Actions は毎週月曜 10:00（日本時間）に、公式の [YouTube Data API v3](https://developers.google.com/youtube/v3) でチャンネルのアップロード一覧を確認し、動画一覧を作り直します。そのまま同じワークフローで GitHub Pages に公開するため、コミットを待つ必要はありません。
+GitHub Actions は毎週月曜 9:58（日本時間）に、公式の [YouTube Data API v3](https://developers.google.com/youtube/v3) でチャンネルの[エクササイズ再生リスト](https://www.youtube.com/playlist?list=PLxYqNbPo2qCC8crguBmK0M2EKJIR0aopM)を確認し、動画一覧を作り直します。そのまま同じワークフローで GitHub Pages に公開するため、コミットを待つ必要はありません。
 
-対象は、タイトルに「エクササイズ」「脂肪燃焼」「ストレッチ」のいずれかを含む、再生時間が2分（120秒）を超える公開済みの動画です。2分ちょうどまでの動画は自動で除外します。難易度はタイトルの「難易度★N」から読み取ります。APIでは Shorts と通常動画を確実に区別できないため、条件を満たす Shorts が入る場合があります。外したい動画は `excluded-video-ids.txt` に動画IDを1行ずつ追加してください。
+抽選対象は再生リストに入っている公開動画です。タイトルのキーワードや2分の足切りは使いません。新着がリストに加わるまでは抽選に出ません。取得できない動画やライブ配信中・配信予定の項目は除外し、難易度はタイトルの「難易度★N」から読み取ります。再生時間はスライダーでの絞り込みに使います。
 
-更新すると公開中の情報で一覧を置き換えるため、削除や非公開になった動画は次の正常な更新で外れます。生成した `videos.json` は Git にはコミットしません。取得に失敗した場合は、途中のデータや空の一覧で公開ページを上書きしません。失敗が続いたら Actions のログを確認し、最後の更新から30日以内に更新を復旧できない場合は、古い API データを残さないようサイトを一時的に非公開にしてください（[YouTube API Services の開発者ポリシー](https://developers.google.com/youtube/terms/developer-policies)）。
+更新すると公開中の情報で一覧を置き換えるため、リストから外れた動画や非公開になった動画は次の正常な更新で外れます。生成した `videos.json` は Git にはコミットしません。取得に失敗した場合は、途中のデータや空の一覧で公開ページを上書きしません。失敗が続いたら Actions のログを確認し、最後の更新から30日以内に更新を復旧できない場合は、古い API データを残さないようサイトを一時的に非公開にしてください（[YouTube API Services の開発者ポリシー](https://developers.google.com/youtube/terms/developer-policies)）。
 
 ## GitHub Pages で公開する
 
@@ -27,7 +27,7 @@ GitHub Free で GitHub Pages を使うには公開リポジトリが必要です
 
 ```sh
 python3 scripts/update_videos.py --output _site/videos.json
-cp index.html _site/
+cp index.html favicon.png _site/
 python3 -m http.server 8000 --directory _site
 ```
 
