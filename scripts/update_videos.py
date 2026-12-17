@@ -80,8 +80,8 @@ def upload_ids(get):
         response = get("playlistItems", part="contentDetails", playlistId=uploads, maxResults=PAGE_SIZE, **page)
         for item in response["items"]:
             video_id = item.get("contentDetails", {}).get("videoId")
-            if not isinstance(video_id, str) or not video_id:
-                raise CatalogueError("YouTube uploads playlist returned an item without a video ID.")
+            if not isinstance(video_id, str) or not VIDEO_ID.fullmatch(video_id):
+                raise CatalogueError("YouTube uploads playlist returned an item with an invalid video ID.")
             ids[video_id] = None
         token = response.get("nextPageToken")
         if not token:

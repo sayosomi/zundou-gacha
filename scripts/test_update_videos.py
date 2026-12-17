@@ -111,6 +111,17 @@ class CatalogueTests(unittest.TestCase):
         with self.assertRaisesRegex(update.CatalogueError, "empty catalogue"):
             update.build_catalogue(no_matches)
 
+    def test_invalid_upstream_video_id_is_not_sent_to_catalogue(self):
+        def get(resource, **params):
+            if resource == "channels":
+                return {"items": [{"contentDetails": {"relatedPlaylists": {"uploads": "uploads-id"}}}]}
+            if resource == "playlistItems":
+                return {"items": [{"contentDetails": {"videoId": "not-a-video-id"}}]}
+            self.fail("invalid video IDs must not reach the metadata request")
+
+        with self.assertRaisesRegex(update.CatalogueError, "invalid video ID"):
+            update.build_catalogue(get)
+
     def test_invalid_denylist_reports_the_line(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "excluded-video-ids.txt"
