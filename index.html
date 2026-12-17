@@ -6,12 +6,25 @@
 <title>ずんどうガチャ</title>
 <style>
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#f6f8f3;color:#21301d}
-main{max-width:672px;margin:0 auto;padding:16px 14px 40px}h1{font-size:26px;margin:8px 0 4px}.sub{color:#5a6b55;font-size:14px;margin:0 0 16px}
+main{max-width:672px;margin:0 auto;padding:16px 14px 40px}h1{font-size:26px;margin:8px 0 4px}
 .card{background:#fff;border:1px solid #dde5d8;border-radius:16px;padding:14px;margin:12px 0}
 fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:700;margin-bottom:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:1px solid #b9c9b2;background:#fff;border-radius:999px;padding:8px 13px;cursor:pointer;font-size:15px}
 .chip[aria-pressed="true"]{background:#4c8a3f;color:#fff;border-color:#4c8a3f}
-select{font-size:16px;padding:9px;border-radius:10px;border:1px solid #b9c9b2;background:#fff;width:100%}
+.duration-values{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:14px;color:#5a6b55}
+.duration-values output{font-size:16px;color:#21301d;font-variant-numeric:tabular-nums;font-weight:700}
+.duration-reset{color:#346c2b;border:0;background:none;text-decoration:underline;font:inherit;padding:6px 0}
+.duration-reset:disabled{color:#5a6b55;cursor:default;text-decoration:none}
+.duration-range{--thumb-size:28px;--half-thumb:14px;position:relative;height:44px}
+.duration-track{position:absolute;left:var(--half-thumb);right:var(--half-thumb);top:50%;height:6px;transform:translateY(-50%);border-radius:6px;background:linear-gradient(to right,#dde5d8 var(--from,0%),#4c8a3f var(--from,0%) var(--to,100%),#dde5d8 var(--to,100%))}
+.duration-range input{appearance:none;-webkit-appearance:none;position:absolute;inset:0;width:100%;height:100%;margin:0;background:transparent;pointer-events:none;touch-action:pan-y;color:#21301d;outline-offset:2px}
+.duration-range input:focus-visible{outline:2px solid #21301d}
+.duration-range input::-webkit-slider-runnable-track{height:var(--thumb-size)}
+.duration-range input::-moz-range-track{height:var(--thumb-size)}
+.duration-range input::-webkit-slider-thumb{-webkit-appearance:none;width:var(--thumb-size);height:var(--thumb-size);border:2px solid #346c2b;border-radius:50%;background:#fff;pointer-events:auto;cursor:grab}
+.duration-range input::-moz-range-thumb{box-sizing:border-box;width:var(--thumb-size);height:var(--thumb-size);border:2px solid #346c2b;border-radius:50%;background:#fff;pointer-events:auto;cursor:grab}
+.duration-range input:disabled::-webkit-slider-thumb{pointer-events:none;cursor:default}
+.duration-range input:disabled::-moz-range-thumb{pointer-events:none;cursor:default}
 label.toggle{display:flex;gap:8px;align-items:center;font-size:16px;padding:6px 0}
 button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;background:#4c8a3f;color:#fff;font-size:20px;font-weight:700;padding:16px}
 .primary:disabled{opacity:.45}.row{display:flex;gap:10px;margin-top:10px}.row button,.row a{flex:1;text-align:center;border:1px solid #b9c9b2;background:#fff;color:#21301d;border-radius:12px;padding:12px 6px;font-size:15px;text-decoration:none}
@@ -29,15 +42,21 @@ footer{color:#7a8a74;font-size:13px;text-align:center;margin-top:24px}footer a{c
 <body>
 <main>
 <h1>ずんどうガチャ</h1>
-<p class="sub">ずんどうチャンネルの運動動画をランダムに選ぶよ。条件を選んで、ボタンを押すだけ。</p>
 
 <section class="card" aria-label="絞り込み">
 <fieldset><legend>難易度</legend><div class="chips" id="diffs"></div></fieldset>
 <fieldset><legend>再生時間</legend>
-<select id="duration">
-<option value="all">すべて</option><option value="le3">3分まで</option><option value="3to4">3〜4分</option>
-<option value="4to6">4〜6分</option><option value="6to10">6〜10分</option><option value="gt10">10分より長い</option>
-</select></fieldset>
+<div class="duration-values">
+  <span>最短 <output id="durationMinText" for="durationMin">—</output></span>
+  <button class="duration-reset" id="resetDuration" type="button" disabled>再生時間をリセット</button>
+  <span>最長 <output id="durationMaxText" for="durationMax">—</output></span>
+</div>
+<div class="duration-range" id="durationRange">
+  <div class="duration-track" aria-hidden="true"></div>
+  <input type="range" id="durationMin" aria-label="最短再生時間" min="0" max="1" value="0" step="1" disabled>
+  <input type="range" id="durationMax" aria-label="最長再生時間" min="0" max="1" value="1" step="1" disabled>
+</div>
+</fieldset>
 <label class="toggle"><input type="checkbox" id="favOnly"> お気に入りのみ</label>
 <p class="meta" id="count"></p>
 <button class="primary" id="draw">ガチャを引く</button>
@@ -52,7 +71,6 @@ footer{color:#7a8a74;font-size:13px;text-align:center;margin-top:24px}footer a{c
 <a id="openApp" href="#" target="_blank" rel="noopener">YouTubeアプリで開く</a>
 <button id="fav" class="fav" aria-pressed="false">☆ お気に入り</button>
 </div>
-<p class="meta">「YouTubeアプリで開く」はスマホではYouTubeアプリ、PCでは新しいタブで視聴ページが開くよ。テレビに映すときはYouTube側のキャストボタンを使ってね。</p>
 </section>
 <footer>動画: <a href="https://youtube.com/@zundo-ch" target="_blank" rel="noopener">ずんどうチャンネル</a> ／ お気に入りと設定はこのブラウザにだけ保存されます</footer>
 </main>
@@ -64,8 +82,29 @@ footer{color:#7a8a74;font-size:13px;text-align:center;margin-top:24px}footer a{c
 <script>
 const $=id=>document.getElementById(id);
 let videos=[],current=null;
-const settings=JSON.parse(localStorage.getItem('zundou-settings')||'{"diff":[],"duration":"all","favOnly":false}');
-let favorites=new Set(JSON.parse(localStorage.getItem('zundou-favorites')||'[]'));
+function readStored(key,fallback){
+  try{return JSON.parse(localStorage.getItem(key))??fallback;}
+  catch{return fallback;}
+}
+const legacyDurationRanges={
+  all:[null,null],le3:[null,180],'3to4':[181,240],'4to6':[241,360],'6to10':[361,600],gt10:[601,null]
+};
+function durationRangeFor(value){
+  if(typeof value==='string'&&Object.hasOwn(legacyDurationRanges,value)){
+    const [min,max]=legacyDurationRanges[value];
+    return {min,max};
+  }
+  const seconds=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+  const min=seconds(value?.min),max=seconds(value?.max);
+  return min!==null&&max!==null&&min>max?{min:null,max:null}:{min,max};
+}
+const stored=readStored('zundou-settings',{});
+const settings={
+  diff:Array.isArray(stored.diff)?stored.diff:[],
+  duration:durationRangeFor(stored.duration),favOnly:stored.favOnly===true
+};
+const savedFavorites=readStored('zundou-favorites',[]);
+let favorites=new Set(Array.isArray(savedFavorites)?savedFavorites:[]);
 const diffLabels=[['1','★1'],['2','★2'],['3','★3'],['4','★4'],['5','★5'],['none','表記なし']];
 for(const [v,label] of diffLabels){
   const b=document.createElement('button');b.className='chip';b.textContent=label;b.dataset.v=v;
@@ -74,12 +113,83 @@ for(const [v,label] of diffLabels){
     settings.diff=on?[...settings.diff,v]:settings.diff.filter(x=>x!==v);save();refresh();};
   $('diffs').appendChild(b);
 }
-$('duration').value=settings.duration;$('favOnly').checked=settings.favOnly;
-$('duration').onchange=e=>{settings.duration=e.target.value;save();refresh();};
+$('favOnly').checked=settings.favOnly;
 $('favOnly').onchange=e=>{settings.favOnly=e.target.checked;save();refresh();};
-function save(){localStorage.setItem('zundou-settings',JSON.stringify(settings));}
-function inDuration(s){const d=settings.duration;
-  return d==='all'||(d==='le3'&&s<=180)||(d==='3to4'&&s>180&&s<=240)||(d==='4to6'&&s>240&&s<=360)||(d==='6to10'&&s>360&&s<=600)||(d==='gt10'&&s>600);}
+function writeStored(key,value){
+  try{localStorage.setItem(key,JSON.stringify(value));}
+  catch{/* keep the controls usable if storage is unavailable */}
+}
+function save(){writeStored('zundou-settings',settings);}
+const durationMin=$('durationMin'),durationMax=$('durationMax'),durationTrack=$('durationRange');
+let durationDomain=null,durationLast='min';
+function updateDurationDomain(){
+  let min=Infinity,max=-Infinity;
+  for(const video of videos){
+    if(!Number.isSafeInteger(video.durationSec)||video.durationSec<0)continue;
+    min=Math.min(min,video.durationSec);max=Math.max(max,video.durationSec);
+  }
+  if(!Number.isFinite(min))return;
+  // Keep saved bounds visible even if a later refresh removes videos at those times.
+  const {min:lower,max:upper}=settings.duration;
+  durationDomain={
+    min:Math.min(min,lower??min,upper??min),
+    max:Math.max(max,lower??max,upper??max)
+  };
+  for(const thumb of [durationMin,durationMax]){
+    thumb.min=durationDomain.min;thumb.max=durationDomain.max;
+    thumb.disabled=durationDomain.min===durationDomain.max;
+  }
+  renderDuration();
+}
+function renderDuration(){
+  const {min,max}=durationDomain;
+  const lower=settings.duration.min??min,upper=settings.duration.max??max;
+  durationMin.value=lower;durationMax.value=upper;
+  $('durationMinText').value=fmt(lower);$('durationMaxText').value=fmt(upper);
+  durationMin.setAttribute('aria-valuemax',upper);
+  durationMax.setAttribute('aria-valuemin',lower);
+  durationMin.setAttribute('aria-valuetext',`${Math.floor(lower/60)}分${lower%60}秒`);
+  durationMax.setAttribute('aria-valuetext',`${Math.floor(upper/60)}分${upper%60}秒`);
+  durationTrack.style.setProperty('--from',`${max===min?0:(lower-min)/(max-min)*100}%`);
+  durationTrack.style.setProperty('--to',`${max===min?100:(upper-min)/(max-min)*100}%`);
+  // When the thumbs coincide at the right edge, leave the lower thumb grabbable.
+  const upperOnTop=lower===upper?upper!==max:durationLast==='max';
+  durationMin.style.zIndex=upperOnTop?1:2;durationMax.style.zIndex=upperOnTop?2:1;
+  $('resetDuration').disabled=settings.duration.min===null&&settings.duration.max===null;
+}
+function setDuration(which,value){
+  const {min,max}=durationDomain;
+  let {min:lower,max:upper}=settings.duration;
+  if(which==='min'){
+    const next=Math.min(value,upper??max);
+    lower=next===min?null:next;
+  }else{
+    const next=Math.max(value,lower??min);
+    upper=next===max?null:next;
+  }
+  durationLast=which;settings.duration={min:lower,max:upper};
+  renderDuration();save();refresh();
+}
+durationMin.oninput=()=>setDuration('min',durationMin.valueAsNumber);
+durationMax.oninput=()=>setDuration('max',durationMax.valueAsNumber);
+durationTrack.addEventListener('click',event=>{
+  if(!durationDomain||durationMin.disabled||event.target===durationMin||event.target===durationMax)return;
+  const {min,max}=durationDomain,track=durationTrack.firstElementChild.getBoundingClientRect();
+  const fraction=Math.max(0,Math.min(1,(event.clientX-track.left)/track.width));
+  const value=Math.round(min+fraction*(max-min));
+  const lower=durationMin.valueAsNumber,upper=durationMax.valueAsNumber;
+  const which=lower===upper?(value<lower?'min':'max')
+    :Math.abs(value-lower)<=Math.abs(value-upper)?'min':'max';
+  (which==='min'?durationMin:durationMax).focus();
+  setDuration(which,value);
+});
+$('resetDuration').onclick=()=>{
+  settings.duration={min:null,max:null};updateDurationDomain();save();refresh();
+};
+function inDuration(s){
+  const {min,max}=settings.duration;
+  return (min===null||s>=min)&&(max===null||s<=max);
+}
 function pool(){return videos.filter(v=>
   (!settings.diff.length||settings.diff.includes(v.difficulty==null?'none':String(v.difficulty)))&&
   inDuration(v.durationSec)&&(!settings.favOnly||favorites.has(v.youtubeId)));}
@@ -102,7 +212,7 @@ function updateFav(){const on=current&&favorites.has(current.youtubeId);
 $('draw').onclick=draw;
 $('fav').onclick=()=>{if(!current)return;
   favorites.has(current.youtubeId)?favorites.delete(current.youtubeId):favorites.add(current.youtubeId);
-  localStorage.setItem('zundou-favorites',JSON.stringify([...favorites]));updateFav();refresh();};
+  writeStored('zundou-favorites',[...favorites]);updateFav();refresh();};
 $('openApp').addEventListener('click',()=>{
   const f=$('yt');if(f)f.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'*');});
 const overlay=$('overlay');
@@ -113,7 +223,7 @@ $('overlayClose').onclick=closeOverlay;
 $('overlayDraw').onclick=()=>{draw();layout();};
 addEventListener('resize',layout);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('open'))closeOverlay();});
-fetch('videos.json').then(r=>r.json()).then(d=>{videos=d;refresh();})
+fetch('videos.json').then(r=>r.json()).then(d=>{videos=d;updateDurationDomain();save();refresh();})
   .catch(()=>{$('count').textContent='動画リストを読み込めなかったよ。';});
 </script>
 </body>
