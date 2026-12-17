@@ -16,6 +16,10 @@
 
 お気に入りとガチャの条件（難易度、再生時間の最短・最長、「お気に入りのみ」のオン・オフ）は、ブラウザの `localStorage` に保存されます。同じブラウザで開き直すと、前回の条件を引き継ぎます。
 
+## 更新履歴
+
+サイトの変更は [GitHub Releases](https://github.com/sayosomi/zundou-gacha/releases) で確認できます。動画一覧はサイトの機能更新とは別に自動更新されます。
+
 ## ライセンス
 
 コードはMITライセンスです。[favicon.png](favicon.png) はMITの対象外で、[（ず・ω・きょ）](https://zunko.jp/guideline.html)（東北ずん子・ずんだもんプロジェクトのガイドライン準拠）です。

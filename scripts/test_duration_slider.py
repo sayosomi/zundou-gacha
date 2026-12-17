@@ -51,6 +51,9 @@ CHECKS = r"""
       const a=luminance(first),b=luminance(second);
       return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
     };
+    const heading=document.querySelector('header h1');
+    ensure(heading?.textContent==='ずんどうガチャ（非公式）'&&document.title===heading.textContent,'visible unofficial title and matching tab title');
+    ensure(heading.querySelector('a')?.href==='https://youtube.com/@zundo-ch','channel link preserved in heading');
     const fallback=document.querySelector('header #subscribeFallback');
     ensure(fallback?.href==='https://youtube.com/@zundo-ch'&&fallback.getClientRects().length,
       'channel link usable when external scripts are blocked');
