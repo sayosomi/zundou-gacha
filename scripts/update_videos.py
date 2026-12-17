@@ -42,6 +42,11 @@ EXERCISE_START = re.compile(
     r"|(?:本編|運動|エクササイズ|ずんどう|曲|ダンス)(?:の)?\s*(?:スタート|開始)[!]?"
 )
 
+# A named song followed by a distinct start marker is allowed directly after
+# the known opener, but unlike an explicit exercise start it is not searched
+# for in the rest of the chapter list.
+NAMED_START = re.compile(r".+\s+(?:スタート|開始)[!]?", re.IGNORECASE)
+NON_EXERCISE = re.compile(r"広告|CM|スポンサー|提供|予告|告知|宣伝|休憩|エンディング", re.IGNORECASE)
 
 
 class CatalogueError(Exception):
@@ -139,6 +144,18 @@ def exercise_segment(description, duration):
         if clears == [len(chapters) - 1]:
             endings = clears
     if len(endings) != 1 or endings[0] < 2:
+        # The beginning can be known even when the end is not. Do not use an
+        # inferred song title alone, or search past unknown introductory sections.
+        for offset, (stamp, title) in enumerate(chapters[1:]):
+            if ENDING.fullmatch(title) or CLEAR.fullmatch(title) or NON_EXERCISE.search(title):
+                return None
+            if EXERCISE_START.fullmatch(title):
+                return {"startSec": stamp}
+            if INSTRUCTIONS.search(title):
+                continue
+            if offset == 0 and NAMED_START.fullmatch(title):
+                return {"startSec": stamp}
+            return None
         return None
     end_index = endings[0]
     # Enclosing creator-authored intro/outro identify the intervening chapters
