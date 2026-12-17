@@ -49,6 +49,7 @@ button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;background
 :where(button,a,input):focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 #overlay .bar button:focus-visible{outline-color:var(--surface)}
 footer{color:var(--secondary);font-size:13px;text-align:center;margin-top:24px}footer a{color:var(--pine)}
+.footer-details{margin-top:6px;line-height:1.6}
 </style>
 </head>
 <body>
@@ -84,7 +85,10 @@ footer{color:var(--secondary);font-size:13px;text-align:center;margin-top:24px}f
 <button id="fav" class="fav" aria-pressed="false">☆ お気に入り</button>
 </div>
 </section>
-<footer>動画: <a href="https://youtube.com/@zundo-ch" target="_blank" rel="noopener">ずんどうチャンネル</a> ／ お気に入りと設定はこのブラウザにだけ保存されます</footer>
+<footer>
+  <div>動画: <a href="https://youtube.com/@zundo-ch" target="_blank" rel="noopener">ずんどうチャンネル</a> ／ お気に入りと設定はこのブラウザにだけ保存されます</div>
+  <div class="footer-details">新着動画の取得予定：毎週月曜 10:36ごろ（日本時間） ／ <a href="https://github.com/sayosomi/zundou-gacha" target="_blank" rel="noopener">GitHubリポジトリ</a></div>
+</footer>
 </main>
 
 <div id="overlay" role="dialog" aria-label="最大化表示">
