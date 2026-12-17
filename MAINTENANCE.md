@@ -17,6 +17,10 @@ GitHub Actions は毎週月曜 9:58（日本時間）に、公式の [YouTube Da
 
 GitHub Free で GitHub Pages を使うには公開リポジトリが必要です。現在の公開範囲を変える前に、[GitHub Pages の公式ドキュメント](https://docs.github.com/ja/pages/getting-started-with-github-pages/what-is-github-pages)を確認してください。
 
+## バージョンと変更履歴
+
+サイトの機能をリリースするときは、GitHub Pages のデプロイ成功を確認し、公開した `main` のコミットに `v1.0.0` 形式のタグを付けます。[GitHub Releases](https://github.com/sayosomi/zundou-gacha/releases) に利用者向けの変更点を記録します。通常の動画一覧の自動更新ではタグを追加しません。
+
 ## 公開せずにAPIキーを確認する
 
 このワークフローを **Actions** から手動実行し、`main` 以外の作業ブランチを選ぶと、YouTube APIからの取得のみを確認します。ファイルはランナーの一時領域だけに生成し、Pagesへの公開やコミットは行いません。
