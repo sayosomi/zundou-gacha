@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ずんどうガチャ</title>
+<link rel="icon" type="image/png" href="./favicon.png">
 <style>
 :root{
   /* Rosé Pine Dawn palette, with darker companion colours for small text. */
@@ -15,6 +16,7 @@
 }
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--base);color:var(--text)}
 main{max-width:672px;margin:0 auto;padding:16px 14px 40px}h1{font-size:26px;margin:8px 0 4px}
+h1 a{color:var(--pine);text-underline-offset:.16em}h1 a:hover{color:var(--pine-hover)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
 fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:700;margin-bottom:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:1px solid var(--iris);background:var(--surface);color:var(--text);border-radius:999px;padding:8px 13px;cursor:pointer;font-size:15px}
@@ -54,7 +56,7 @@ footer{color:var(--secondary);font-size:13px;text-align:center;margin-top:24px}f
 </head>
 <body>
 <main>
-<h1>ずんどうガチャ</h1>
+<h1><a href="https://youtube.com/@zundo-ch" aria-label="ずんどうch ずんだもんと運動!!（YouTube）" target="_blank" rel="noopener">ずんどう</a>ガチャ</h1>
 
 <section class="card" aria-label="絞り込み">
 <fieldset><legend>難易度</legend><div class="chips" id="diffs"></div></fieldset>

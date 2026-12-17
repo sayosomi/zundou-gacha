@@ -60,7 +60,7 @@ jobs:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
           python scripts/update_videos.py --output _site/videos.json
-          cp index.html _site/
+          cp index.html favicon.png _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
