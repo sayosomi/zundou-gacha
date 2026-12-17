@@ -26,17 +26,20 @@ DURATION = re.compile(
 
 CHAPTER = re.compile(r"(?:(?P<hours>[0-9]{1,2}):)?(?P<minutes>[0-9]{1,3}):(?P<seconds>[0-5][0-9])\s+(?P<label>.+)")
 OPENING = re.compile(
-    r"(?:オープニング(?:トーク)?|OP|Opening|挨拶|あいさつ|ご挨拶|ごあいさつ)"
+    r"(?:オープニング(?:トーク|\s+注意点)?|イントロ|OP|Opening|挨拶|あいさつ|ご挨拶|ごあいさつ)"
     r"|.+\(\s*オープニング(?:トーク)?\s*\)", re.IGNORECASE
 )
 ENDING = re.compile(
-    r"(?:エンディング(?:トーク)?|ED|Ending)|.+\(\s*エンディング(?:トーク)?\s*\)",
+    r"(?:エンディング(?:トーク)?|ED|Ending|おわり)|.+\(\s*エンディング(?:トーク)?\s*\)"
+    r"|次回(?:ずんどう)?予告\s*[&~〜～]\s*エンディング(?:トーク)?"
+    r"|エンディング(?:トーク)?\s*[&~〜～]\s*次回(?:ずんどう)?予告",
     re.IGNORECASE
 )
-INSTRUCTIONS = re.compile(r"チュートリアル|(?:ルール|操作|遊び方)(?:説明|解説)?|説明|ご案内")
+CLEAR = re.compile(r"クリアー?")
+INSTRUCTIONS = re.compile(r"チュートリアル|(?:ルール|操作|遊び方)(?:説明|解説)?|説明|解説|ご案内")
 EXERCISE_START = re.compile(
     r"(?:「[^」]+」|『[^』]+』)\s*(?:が\s*)?(?:スタート|開始)"
-    r"|(?:本編|運動|エクササイズ|ずんどう|曲|ダンス)(?:の)?\s*(?:スタート|開始)"
+    r"|(?:本編|運動|エクササイズ|ずんどう|曲|ダンス)(?:の)?\s*(?:スタート|開始)[!]?"
 )
 
 
@@ -103,6 +106,7 @@ def exercise_segment(description, duration):
     if not isinstance(description, str):
         return None
     chapters = []
+    opening_anchored = False
     for line in unicodedata.normalize("NFKC", description).splitlines():
         match = CHAPTER.fullmatch(line.strip())
         if not match:
@@ -111,15 +115,29 @@ def exercise_segment(description, duration):
         if match["hours"] and minutes >= 60:
             return None
         seconds = int(match["hours"] or 0) * 3600 + minutes * 60 + int(match["seconds"])
+        title = match["label"].strip()
+        if seconds == 0 and not opening_anchored and OPENING.fullmatch(title):
+            # A timestamped note may appear before the actual 0:00 chapter list.
+            # Never restart an existing chapter list or discard another opener.
+            if any(stamp <= 10 or OPENING.fullmatch(label) for stamp, label in chapters):
+                return None
+            chapters.clear()
         if seconds >= duration or (chapters and seconds <= chapters[-1][0]):
             return None
-        chapters.append((seconds, match["label"].strip()))
+        opening_anchored |= bool(seconds <= 10 and OPENING.fullmatch(title))
+        chapters.append((seconds, title))
     # The creator sometimes gives the song's intro a timestamp a few seconds in.
     if not chapters or chapters[0][0] > 10 or not OPENING.fullmatch(chapters[0][1]):
         return None
     if any(OPENING.fullmatch(title) for _, title in chapters[1:]):
         return None
     endings = [index for index, (_, title) in enumerate(chapters) if ENDING.fullmatch(title)]
+    if not endings:
+        # A bare clear marker is an ending only when the creator places it last
+        # and there is no explicit outro. Do not match a song's parenthetical.
+        clears = [index for index, (_, title) in enumerate(chapters) if CLEAR.fullmatch(title)]
+        if clears == [len(chapters) - 1]:
+            endings = clears
     if len(endings) != 1 or endings[0] < 2:
         return None
     end_index = endings[0]

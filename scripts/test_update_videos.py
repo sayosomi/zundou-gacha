@@ -59,6 +59,33 @@ class CatalogueTests(unittest.TestCase):
         self.assertIsNone(update.exercise_segment("00:00 オープニング\n00:31 1曲目\n02:00 2曲目", 320))
         self.assertIsNone(update.exercise_segment("00:00 オープニング\n00:31 1曲目\n02:00 2曲目 (ED)", 320))
 
+    def test_segment_recognizes_creator_chapter_label_variants(self):
+        cases = (
+            ("0:00 イントロ\n0:26 エクササイズスタート!\n4:47 おわり", 26, 287),
+            ("0:00 オープニング    注意点\n0:38 「曲」スタート\n2:45 エンディングトーク", 38, 165),
+            ("0:00 オープニング\n0:06 新しい動きの解説\n0:50 「曲」スタート\n3:43 次回ずんどう予告～エンディングトーク", 50, 223),
+            ("0:00 挨拶\n0:08 曲Aスタート\n2:14 曲Bスタート\n4:22 クリアー", 8, 262),
+            ("0:00 挨拶\n0:33 曲Aスタート\n4:22 クリアー\n4:30 エンディングトーク~次回予告", 33, 270),
+            ("1:47 補足\n\n0:00 オープニング\n0:08 「曲」スタート\n3:16 次回予告＆エンディングトーク", 8, 196),
+        )
+        for description, start, end in cases:
+            with self.subTest(description=description):
+                self.assertEqual(update.exercise_segment(description, 600), {"startSec": start, "endSec": end})
+
+    def test_segment_does_not_guess_unverified_boundaries(self):
+        for description in (
+            "0:00 挨拶\n0:34 「曲」スタート\n2:53 提供",
+            "0:00 事件の始まり\n1:03 主題曲 スタート\n4:12 調査完了",
+            "0:00 挨拶\n0:08 曲Aスタート\n2:14 曲Bスタート",
+            "0:00 挨拶\n0:08 曲Aスタート\n4:22 クリアー\n4:30 曲Bスタート",
+            "0:00 挨拶\n0:08 曲Aスタート\n4:22 クリアー\n4:30 クリアー",
+            "0:00 挨拶\n0:08 解説\n4:22 クリアー",
+            "0:00 挨拶\n0:08 曲Aスタート\n0:00 イントロ\n0:26 曲Bスタート\n4:47 おわり",
+            "1:47 補足\n0:00 イントロ\n0:26 曲Aスタート\n0:20 曲Bスタート\n4:47 おわり",
+        ):
+            with self.subTest(description=description):
+                self.assertIsNone(update.exercise_segment(description, 600))
+
     def test_cli_uses_only_curated_playlist_and_preserves_short_exercises(self):
         ids = [f"x{number:010}" for number in range(56)]
         zero, short, unlabelled, deleted, private, live, upcoming = ids[-7:]
