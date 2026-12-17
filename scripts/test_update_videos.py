@@ -84,12 +84,29 @@ class CatalogueTests(unittest.TestCase):
         for description in (
             "0:00 挨拶\n0:10 チュートリアル スタート",
             "0:00 挨拶\n0:10 広告 スタート\n0:24 運動開始",
-            "0:00 事件の始まり\n0:34 運動開始",
             "0:00 挨拶\n0:34 物語の序章\n0:52 曲名 スタート",
             "0:00 挨拶\n0:00 曲名 スタート",
         ):
             with self.subTest(description=description):
                 self.assertIsNone(update.exercise_segment(description, 600))
+
+    def test_story_chapters_accept_only_a_unique_explicit_start(self):
+        self.assertEqual(update.exercise_segment(
+            "0:00 事件の始まり…\n0:24 集まる容疑者達\n1:03 名探偵コナン　メインテーマ　スタート\n4:12 調査完了",
+            350,
+        ), {"startSec": 63})
+        self.assertEqual(update.exercise_segment("0:00 はじまり\n0:34 運動開始", 350), {"startSec": 34})
+        for source in (
+            "0:00 事件\n0:34 不明な場面 スタート",
+            "0:00 事件\n0:34 メインテーマ スタート\n1:00 運動開始",
+            "0:00 メインテーマ スタート\n1:00 調査完了",
+            "0:01 事件\n0:34 メインテーマ スタート",
+            "0:00 事件\n0:34 CM メインテーマ スタート",
+            "0:00 事件\n0:34 メインテーマ スタート\n0:24 別の場面",
+            "0:00 事件\n5:50 メインテーマ スタート",
+        ):
+            with self.subTest(source=source):
+                self.assertIsNone(update.exercise_segment(source, 350))
 
     def test_segment_does_not_guess_unverified_boundaries(self):
         for description in (
