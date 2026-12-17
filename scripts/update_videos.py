@@ -25,12 +25,20 @@ DURATION = re.compile(
 
 
 CHAPTER = re.compile(r"(?:(?P<hours>[0-9]{1,2}):)?(?P<minutes>[0-9]{1,3}):(?P<seconds>[0-5][0-9])\s+(?P<label>.+)")
-OPENING = re.compile(r"オープニング(?:トーク)?|OP|Opening", re.IGNORECASE)
+OPENING = re.compile(
+    r"(?:オープニング(?:トーク)?|OP|Opening|挨拶|あいさつ|ご挨拶|ごあいさつ)"
+    r"|.+\(\s*オープニング(?:トーク)?\s*\)", re.IGNORECASE
+)
+ENDING = re.compile(
+    r"(?:エンディング(?:トーク)?|ED|Ending)|.+\(\s*エンディング(?:トーク)?\s*\)",
+    re.IGNORECASE
+)
+INSTRUCTIONS = re.compile(r"チュートリアル|(?:ルール|操作|遊び方)(?:説明|解説)?|説明|ご案内")
 EXERCISE_START = re.compile(
     r"(?:「[^」]+」|『[^』]+』)\s*(?:が\s*)?(?:スタート|開始)"
     r"|(?:本編|運動|エクササイズ|ずんどう|曲|ダンス)(?:の)?\s*(?:スタート|開始)"
 )
-ENDING = re.compile(r"エンディング(?:トーク)?|ED|Ending", re.IGNORECASE)
+
 
 
 class CatalogueError(Exception):
@@ -106,13 +114,28 @@ def exercise_segment(description, duration):
         if seconds >= duration or (chapters and seconds <= chapters[-1][0]):
             return None
         chapters.append((seconds, match["label"].strip()))
-    if not chapters or chapters[0][0] != 0 or not OPENING.fullmatch(chapters[0][1]):
+    # The creator sometimes gives the song's intro a timestamp a few seconds in.
+    if not chapters or chapters[0][0] > 10 or not OPENING.fullmatch(chapters[0][1]):
         return None
-    starts = [stamp for stamp, title in chapters[1:] if EXERCISE_START.fullmatch(title)]
-    ends = [stamp for stamp, title in chapters[1:] if ENDING.fullmatch(title)]
-    if len(starts) != 1 or len(ends) != 1 or not 0 < starts[0] < ends[0] < duration:
+    if any(OPENING.fullmatch(title) for _, title in chapters[1:]):
         return None
-    return {"startSec": starts[0], "endSec": ends[0]}
+    endings = [index for index, (_, title) in enumerate(chapters) if ENDING.fullmatch(title)]
+    if len(endings) != 1 or endings[0] < 2:
+        return None
+    end_index = endings[0]
+    # Enclosing creator-authored intro/outro identify the intervening chapters
+    # as a block, even when the first is named only by its song. Keep all later
+    # songs (and rest chapters); do not mistake multiple songs for ambiguity.
+    middle = chapters[1:end_index]
+    start, first = middle[0]
+    if INSTRUCTIONS.search(first):
+        # Don't infer that a tutorial or an explanation is the exercise itself.
+        proven = next((stamp for stamp, title in middle if EXERCISE_START.fullmatch(title)), None)
+        if proven is None:
+            return None
+        start = proven
+    return {"startSec": start, "endSec": chapters[end_index][0]}
+
 
 
 def build_catalogue(get):
