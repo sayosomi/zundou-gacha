@@ -135,7 +135,17 @@ CHECKS = r"""
       document.querySelector('#draw').click();
       ensure(document.querySelector('#title').textContent==='first'&&document.querySelector('#exerciseOnlyOption').hidden&&!playerQuery().has('start'),'unmarked video remains playable in full');
       ensure(document.querySelector('#meta').textContent.includes('区間を特定できないため全編'),'unmarked playback explains why it starts at zero');
-      input(lower,181);input(upper,240);
+      document.querySelector('#favOnly').click();
+      input(lower,181);input(upper,181);
+      document.querySelector('#draw').click();
+      ensure(playerQuery().get('start')==='6'&&!playerQuery().has('end'),'start-only passes no end to YouTube');
+      ensure(document.querySelector('#exerciseOnlyLabel').textContent==='オープニングだけスキップ','start-only option is accurately labelled');
+      ensure(document.querySelector('#meta').textContent.includes('0:06から最後まで再生'),'start-only metadata explains playback');
+      document.querySelector('#exerciseOnly').click();
+      ensure(!playerQuery().has('start')&&!playerQuery().has('end')&&playerQuery().get('autoplay')==='0','start-only can restore full playback');
+      document.querySelector('#exerciseOnly').click();
+      document.querySelector('#favOnly').click();
+      input(upper,240);
       document.querySelector('.chip[data-v="3"]').click();
       document.querySelector('#draw').click();
       document.querySelector('#exerciseOnly').click();
@@ -186,6 +196,7 @@ class DurationSliderTests(unittest.TestCase):
                     ("first", 180, None), ("second", 181, 2), ("third", 240, 3), ("fourth", 241, 3)
                 )
             ]
+            data[1]['exerciseSegment'] = {'startSec': 6}
             data[2]['exerciseSegment'] = {'startSec': 8, 'endSec': 215}
             (folder / "videos.json").write_text(json.dumps(data), encoding="utf-8")
             handler = functools.partial(SilentHandler, directory=folder)

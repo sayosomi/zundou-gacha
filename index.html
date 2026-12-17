@@ -92,7 +92,7 @@ footer{color:var(--secondary);font-size:13px;text-align:center;margin-top:24px}f
 
 <section class="card" id="result" hidden>
 <p id="title"></p><p class="meta" id="meta"></p>
-<label id="exerciseOnlyOption" class="meta" hidden><input id="exerciseOnly" type="checkbox"> オープニング・エンディングをスキップ</label>
+<label id="exerciseOnlyOption" class="meta" hidden><input id="exerciseOnly" type="checkbox"> <span id="exerciseOnlyLabel">オープニング・エンディングをスキップ</span></label>
 <div class="player" id="playerBox"></div>
 <div class="row">
 <button id="maximize">最大化</button>
@@ -233,23 +233,28 @@ function refresh(){const n=pool().length;$('count').textContent=`条件に合う
 function fmt(s){return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
 function exerciseSegment(video){
   const {startSec,endSec}=video.exerciseSegment??{};
-  return Number.isSafeInteger(startSec)&&Number.isSafeInteger(endSec)&&
-    0<startSec&&startSec<endSec&&endSec<video.durationSec?{startSec,endSec}:null;
+  if(!Number.isSafeInteger(startSec)||startSec<=0||startSec>=video.durationSec)return null;
+  if(endSec===undefined)return {startSec};
+  return Number.isSafeInteger(endSec)&&startSec<endSec&&endSec<video.durationSec?{startSec,endSec}:null;
 }
 function renderPlayer(autoplay){
   const segment=exerciseSegment(current);
   const active=settings.exerciseOnly?segment:null;
   $('exerciseOnlyOption').hidden=!segment;
   $('exerciseOnly').checked=settings.exerciseOnly;
+  $('exerciseOnlyLabel').textContent=segment?.endSec===undefined?
+    'オープニングだけスキップ':'オープニング・エンディングをスキップ';
   $('meta').textContent=`難易度 ${current.difficulty==null?'表記なし':'★'+current.difficulty} ／ ${fmt(current.durationSec)}`+
-    (active?` ／ 運動区間 ${fmt(active.startSec)}〜${fmt(active.endSec)}`:
+    (active?(active.endSec===undefined?` ／ ${fmt(active.startSec)}から最後まで再生`:
+      ` ／ 運動区間 ${fmt(active.startSec)}〜${fmt(active.endSec)}`):
       settings.exerciseOnly&&!segment?' ／ 区間を特定できないため全編':'');
   const url=new URL(`https://www.youtube-nocookie.com/embed/${encodeURIComponent(current.youtubeId)}`);
   for(const [key,value] of Object.entries({autoplay:autoplay?1:0,fs:0,rel:0,enablejsapi:1,origin:location.origin})){
     url.searchParams.set(key,value);
   }
   if(active){
-    url.searchParams.set('start',active.startSec);url.searchParams.set('end',active.endSec);
+    url.searchParams.set('start',active.startSec);
+    if(active.endSec!==undefined)url.searchParams.set('end',active.endSec);
   }
   const frame=document.createElement('iframe');
   frame.id='yt';frame.src=url.href;frame.title='YouTube動画';

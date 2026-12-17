@@ -29,7 +29,6 @@ class CatalogueTests(unittest.TestCase):
         })
         for invalid in (
             None,
-            "0:00 オープニング\n0:06 曲スタート",
             "0:00 オープニング\n0:06 チュートリアルスタート\n3:00 エンディング",
             "0:00 オープニング\n0:06 本編\n3:00 エンディング\n4:00 ED",
             "0:12 オープニング\n0:15 本編\n3:00 エンディング",
@@ -72,9 +71,28 @@ class CatalogueTests(unittest.TestCase):
             with self.subTest(description=description):
                 self.assertEqual(update.exercise_segment(description, 600), {"startSec": start, "endSec": end})
 
+    def test_segment_can_skip_only_the_opening(self):
+        accepted = (
+            ("0:00 オープニング\n0:06 曲スタート", 6),
+            ("0:00 オープニング\n0:14 曲名 スタート\n2:53 エンディング曲 スタート", 14),
+            ("0:00 挨拶\n0:34 「曲」スタート\n2:53 提供", 34),
+            ("0:00 挨拶\n0:32 操作説明\n0:55 運動開始", 55),
+        )
+        for description, start in accepted:
+            with self.subTest(description=description):
+                self.assertEqual(update.exercise_segment(description, 600), {"startSec": start})
+        for description in (
+            "0:00 挨拶\n0:10 チュートリアル スタート",
+            "0:00 挨拶\n0:10 広告 スタート\n0:24 運動開始",
+            "0:00 事件の始まり\n0:34 運動開始",
+            "0:00 挨拶\n0:34 物語の序章\n0:52 曲名 スタート",
+            "0:00 挨拶\n0:00 曲名 スタート",
+        ):
+            with self.subTest(description=description):
+                self.assertIsNone(update.exercise_segment(description, 600))
+
     def test_segment_does_not_guess_unverified_boundaries(self):
         for description in (
-            "0:00 挨拶\n0:34 「曲」スタート\n2:53 提供",
             "0:00 事件の始まり\n1:03 主題曲 スタート\n4:12 調査完了",
             "0:00 挨拶\n0:08 曲Aスタート\n2:14 曲Bスタート",
             "0:00 挨拶\n0:08 曲Aスタート\n4:22 クリアー\n4:30 曲Bスタート",
