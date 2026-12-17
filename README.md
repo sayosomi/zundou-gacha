@@ -1,6 +1,7 @@
 # ずんどうガチャ（GitHub Pages 版）
 
 [**ずんどうch ずんだもんと運動!!**](https://youtube.com/@zundo-ch)の[エクササイズ再生リスト](https://www.youtube.com/playlist?list=PLxYqNbPo2qCC8crguBmK0M2EKJIR0aopM)から、次に見る一本をランダムに選べるWebページです。
+動画情報は、YouTube公式の [YouTube Data API v3](https://developers.google.com/youtube/data/reference/rest) を使って取得しています。
 
 > このページは個人が制作した非公式のもので、ずんどうチャンネルやずんずんPJとは関係ありません。
 > 運動したあとは、[ずんどうチャンネル](https://youtube.com/@zundo-ch)のチャンネル登録や、動画への高評価をお願いします。
