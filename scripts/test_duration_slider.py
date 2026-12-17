@@ -129,12 +129,16 @@ CHECKS = r"""
       ensure(document.querySelector('#meta').textContent.includes('0:08〜3:35'),'exercise interval is displayed');
       document.querySelector('#exerciseOnly').click();
       ensure(!playerQuery().has('start')&&!playerQuery().has('end')&&playerQuery().get('autoplay')==='0','full playback can be restored without surprise autoplay');
+      document.querySelector('#exerciseOnly').click();
       reset.click();
       document.querySelector('.chip[data-v="3"]').click();
       document.querySelector('#draw').click();
       ensure(document.querySelector('#title').textContent==='first'&&document.querySelector('#exerciseOnlyOption').hidden&&!playerQuery().has('start'),'unmarked video remains playable in full');
+      ensure(document.querySelector('#meta').textContent.includes('区間を特定できないため全編'),'unmarked playback explains why it starts at zero');
       input(lower,181);input(upper,240);
       document.querySelector('.chip[data-v="3"]').click();
+      document.querySelector('#draw').click();
+      document.querySelector('#exerciseOnly').click();
       sessionStorage.setItem('duration-test-reloading','yes');
       location.reload();
       return;

@@ -31,7 +31,8 @@ class CatalogueTests(unittest.TestCase):
             None,
             "0:00 オープニング\n0:06 曲スタート",
             "0:00 オープニング\n0:06 チュートリアルスタート\n3:00 エンディング",
-            "0:00 オープニング\n0:06 曲スタート\n0:07 本編開始\n3:00 エンディング",
+            "0:00 オープニング\n0:06 本編\n3:00 エンディング\n4:00 ED",
+            "0:12 オープニング\n0:15 本編\n3:00 エンディング",
             "0:00 オープニング\n0:06 曲スタート\n10:59 エンディング\n10:58 ED",
             "0:00 オープニング\n0:60 曲スタート\n10:58 ED",
             sample.replace('10:58', '12:00'),
@@ -39,6 +40,24 @@ class CatalogueTests(unittest.TestCase):
         ):
             with self.subTest(invalid=invalid):
                 self.assertIsNone(update.exercise_segment(invalid, 690))
+
+    def test_segment_accepts_creator_authored_medley_boundaries(self):
+        deltarune = (
+            "00:02 A Town Called Hometown(オープニングトーク)\n"
+            "00:31 The Legend\n02:27 beginning\n15:14 休憩\n"
+            "17:17 Vs. Susie\n26:17 Fanfare(クリア)\n26:29 friendship(エンディングトーク)"
+        )
+        precure = (
+            "00:00 オープニング\n00:49 「ハートにヒント！」スタート\n"
+            "05:18 「なぜ？謎？！ANSWER」スタート\n09:14 エンディングトーク"
+        )
+        self.assertEqual(update.exercise_segment(deltarune, 1724), {"startSec": 31, "endSec": 1589})
+        self.assertEqual(update.exercise_segment(precure, 640), {"startSec": 49, "endSec": 554})
+        self.assertEqual(update.exercise_segment(
+            "00:00 あいさつ\n00:10 ルール説明\n00:31 運動開始\n04:55 エンディング", 320
+        ), {"startSec": 31, "endSec": 295})
+        self.assertIsNone(update.exercise_segment("00:00 オープニング\n00:31 1曲目\n02:00 2曲目", 320))
+        self.assertIsNone(update.exercise_segment("00:00 オープニング\n00:31 1曲目\n02:00 2曲目 (ED)", 320))
 
     def test_cli_uses_only_curated_playlist_and_preserves_short_exercises(self):
         ids = [f"x{number:010}" for number in range(56)]

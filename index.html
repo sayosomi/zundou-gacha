@@ -242,7 +242,8 @@ function renderPlayer(autoplay){
   $('exerciseOnlyOption').hidden=!segment;
   $('exerciseOnly').checked=settings.exerciseOnly;
   $('meta').textContent=`難易度 ${current.difficulty==null?'表記なし':'★'+current.difficulty} ／ ${fmt(current.durationSec)}`+
-    (active?` ／ 運動区間 ${fmt(active.startSec)}〜${fmt(active.endSec)}`:'');
+    (active?` ／ 運動区間 ${fmt(active.startSec)}〜${fmt(active.endSec)}`:
+      settings.exerciseOnly&&!segment?' ／ 区間を特定できないため全編':'');
   const url=new URL(`https://www.youtube-nocookie.com/embed/${encodeURIComponent(current.youtubeId)}`);
   for(const [key,value] of Object.entries({autoplay:autoplay?1:0,fs:0,rel:0,enablejsapi:1,origin:location.origin})){
     url.searchParams.set(key,value);
