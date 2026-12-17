@@ -1,97 +1,55 @@
-# ずんどうガチャ（GitHub Pages版）
+# ずんどうガチャ（GitHub Pages 版）
 
-[ずんどうチャンネル](https://youtube.com/@zundo-ch) の運動動画をランダムに選ぶ、静的なWebページです。
+[ずんどうチャンネル](https://youtube.com/@zundo-ch)の運動動画から、次に見る一本をランダムに選べる Web ページです。
 
-> **ご注意**
-> このページは、ずんどうチャンネルさんとは関係のない、一個人が勝手に作った非公式ページです。
-> ずんずんPJとも関係ありません。
-> 動画を楽しんだら、ぜひ[ずんどうチャンネル](https://youtube.com/@zundo-ch)の
-> チャンネル登録と、動画への高評価をお願いします。
+> このページは個人が制作した非公式のもので、ずんどうチャンネルやずんずんPJとは関係ありません。
+> 動画を楽しんだら、ぜひ[ずんどうチャンネル](https://youtube.com/@zundo-ch)のチャンネル登録や、動画への高評価をお願いします。
 
-- 難易度（★1〜5・表記なし）と再生時間で絞り込み
-- ガチャを引く／引きなおす（いま出ている動画は除く）。アニメーションなしで、押したらすぐ動画を表示
-- その場で再生（YouTube埋め込み、全画面ボタンは無効）
-- 「最大化」: スマホ縦向きでは90°回転して画面いっぱい、PC・横向きでは回転なしでウィンドウいっぱい
-- 「YouTubeアプリで開く」: スマホではYouTubeアプリ、PCでは新しいタブで視聴ページを開く（ページ内の再生は止まる）
-- お気に入り（お気に入りのみモードあり）と前回の絞り込み設定は、ブラウザの localStorage に保存
+## 使い方
 
-記録・履歴・週間カウンターはありません。個人データはどこにも送信されません。
+- **絞り込む：** 難易度（★1〜5、表記なし）と再生時間で動画を絞り込めます。「お気に入りのみ」を選ぶと、登録した動画だけが対象になります。
+- **ガチャを引く：** 選ばれた動画がすぐに表示され、その場で再生できます。引き直すときは、いま表示中の動画を候補から外します。
+- **大きく表示する：** 「最大化」を押すと、スマートフォンの縦向きでは動画を90度回転して画面いっぱいに表示します。PCや横向きでは、回転せずウィンドウいっぱいに表示します。埋め込みプレーヤーの全画面ボタンは無効です。
+- **YouTubeで見る：** 「YouTubeアプリで開く」を押すと、このページでの再生が止まります。スマートフォンではYouTubeアプリ、PCでは新しいタブで視聴ページが開きます。
 
-## 構成
+お気に入りと前回の絞り込み設定は、お使いのブラウザ（`localStorage`）にのみ保存され、このページから外部には送信されません。運動の記録、視聴履歴、週ごとの回数は保存しません。
+
+## ファイル構成
 
 | ファイル | 内容 |
 | --- | --- |
-| `index.html` | ページ本体（HTML/CSS/JS 全部入り） |
-| `videos.json` | 動画カタログ（youtubeId / title / difficulty / durationSec） |
-| `scripts/update_videos.py` | 新動画を `videos.json` に追加するスクリプト |
-| `.github/workflows/update-videos.yml` | 週1回（月曜10:36 JST）新動画を確認してコミット |
-| `.github/workflows/pages.yml` | GitHub Pages へ公開 |
+| `index.html` | ページ本体（HTML・CSS・JavaScript） |
+| `videos.json` | 動画一覧（`youtubeId`、`title`、`difficulty`、`durationSec`） |
+| `scripts/update_videos.py` | 未登録の動画を一覧に追加するスクリプト |
+| `.github/workflows/update-videos.yml` | 毎週月曜 10:36（日本時間）に動画を確認し、追加があればコミットするワークフロー |
+| `.github/workflows/pages.yml` | GitHub Pages に公開するワークフロー |
 
-## 新動画の自動追加
+## 動画一覧の更新
 
-GitHub Actions が毎週月曜に [yt-dlp](https://github.com/yt-dlp/yt-dlp)（APIキー不要）で
-チャンネルの通常動画一覧を取得し、タイトルに「エクササイズ」「脂肪燃焼」「ストレッチ」を含み
-60秒を超える未登録の動画を `videos.json` に追加してコミットします。
-曲動画・お知らせ・ショート動画はこの条件で除外されます。
-難易度はタイトルの「難易度★N」から、再生時間は yt-dlp の取得値を使います。
+GitHub Actions は毎週月曜に、[yt-dlp](https://github.com/yt-dlp/yt-dlp)でチャンネルの通常動画一覧を取得します。APIキーは不要です。タイトルに「エクササイズ」「脂肪燃焼」「ストレッチ」のいずれかを含み、再生時間が60秒を超える未登録の動画を `videos.json` に追加します。難易度はタイトルの「難易度★N」から、再生時間は yt-dlp の取得結果から読み取ります。
 
-手動で今すぐ確認したいときは、リポジトリの Actions タブから
-「新動画の自動追加」を選んで Run workflow を押してください。
+すぐに確認したいときは、リポジトリの **Actions** タブで **新動画の自動追加** を選び、**Run workflow** を押してください。
 
-注意: yt-dlp はYouTube側の変更で一時的に動かなくなることがあります。
-その場合は Actions の実行ログを確認し、yt-dlp の更新で直ることが多いです。
-
-## GitHubへのpush手順
-
-このフォルダはローカルで `git init` と初回コミットまで済んだ状態です。
-GitHubにリポジトリを作って push してください。
-
-1. GitHubで新しいリポジトリを作る（名前は任意。例: `zundou-gacha`）。
-   README等の初期ファイルは追加しない（空のリポジトリにする）。
-2. このフォルダで以下を実行する（URLは自分のものに置き換え）。
-
-   ```sh
-   git remote add origin https://github.com/<ユーザー名>/<リポジトリ名>.git
-   git branch -M main
-   git push -u origin main
-   ```
-
-## GitHub Pages の有効化
-
-1. リポジトリの **Settings > Pages** を開く。
-2. **Build and deployment > Source** で **GitHub Actions** を選ぶ。
-3. `main` ブランチへ push すると `.github/workflows/pages.yml` が走り、
-   `https://<ユーザー名>.github.io/<リポジトリ名>/` で公開されます。
-
-代わりに Source で **Deploy from a branch**（main / root）を選んでも公開できますが、
-その場合はリポジトリ内のファイルがそのまま公開対象になります。
-このリポジトリでは GitHub Actions 方式（`index.html` と `videos.json` だけを公開）を推奨します。
-
-### プライベートリポジトリと無料プランについて
-
-正直な注意です: **無料プラン（GitHub Free）では、プライベートリポジトリの
-GitHub Pages は使えません**（Pages はパブリックリポジトリ向け。プライベートでの
-Pages 公開は GitHub Pro / Team / Enterprise 等の有料プランが必要です）。
-
-そのため、無料プランで公開したい場合はリポジトリをパブリックにする必要があります。
-このリポジトリの中身は公開前提の静的ページと動画カタログだけで、個人データは含みません。
-まずはプライベートで push して中身を確認し、公開するタイミングで
-Settings > General > Danger Zone からパブリックに切り替える、という進め方で大丈夫です。
+YouTube側の仕様変更で yt-dlp が動かなくなることがあります。その場合は、Actions の実行ログを確認してください。yt-dlp の更新で解決することがあります。
 
 ## ローカルで確認する
 
-`videos.json` を fetch するため、`file://` で直接開くと読み込めません。
-簡単なHTTPサーバー経由で開いてください。
+ブラウザで `file://` から直接開くと、動画一覧の `videos.json` を読み込めません。リポジトリのルートで次のコマンドを実行し、ブラウザで <http://localhost:8000/> を開いてください。
 
 ```sh
 python3 -m http.server 8000
-# ブラウザで http://localhost:8000/ を開く
 ```
+
+## GitHub Pages で公開する
+
+1. リポジトリの **Settings > Pages** を開きます。
+2. **Build and deployment > Source** で **GitHub Actions** を選びます。
+3. `main` に変更を push すると公開用のワークフローが実行されます。標準の公開先は `https://<ユーザー名>.github.io/<リポジトリ名>/` です。
+
+**Deploy from a branch**（`main` / `root`）でも公開できますが、このリポジトリでは公開対象を `index.html` と `videos.json` に絞れる GitHub Actions 方式を推奨します。
+
+GitHub Free で GitHub Pages を使うには、公開リポジトリが必要です。非公開リポジトリから公開できるプランについては、[GitHub Pages の公式ドキュメント](https://docs.github.com/ja/pages/getting-started-with-github-pages/what-is-github-pages)を参照してください。
 
 ## ライセンス
 
-このリポジトリのコードは [MIT License](LICENSE) です。
-
-ただし、動画・サムネイル・タイトル等の権利は、ずんどうチャンネルさんおよび
-各権利者に帰属します。MIT License が適用されるのは、このリポジトリの
-コード部分だけです。
+このリポジトリのコードは [MIT License](LICENSE) で公開しています。このライセンスは、動画・サムネイル・タイトルなどには適用されません。それらの権利は、ずんどうチャンネルおよび各権利者に帰属します。
