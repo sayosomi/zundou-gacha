@@ -92,6 +92,7 @@ footer{color:var(--secondary);font-size:13px;text-align:center;margin-top:24px}f
 
 <section class="card" id="result" hidden>
 <p id="title"></p><p class="meta" id="meta"></p>
+<label id="exerciseOnlyOption" class="meta" hidden><input id="exerciseOnly" type="checkbox"> オープニング・エンディングをスキップ</label>
 <div class="player" id="playerBox"></div>
 <div class="row">
 <button id="maximize">最大化</button>
@@ -133,7 +134,8 @@ function durationRangeFor(value){
 const stored=readStored('zundou-settings',{});
 const settings={
   diff:Array.isArray(stored.diff)?stored.diff:[],
-  duration:durationRangeFor(stored.duration),favOnly:stored.favOnly===true
+  duration:durationRangeFor(stored.duration),favOnly:stored.favOnly===true,
+  exerciseOnly:stored.exerciseOnly!==false
 };
 const savedFavorites=readStored('zundou-favorites',[]);
 let favorites=new Set(Array.isArray(savedFavorites)?savedFavorites:[]);
@@ -229,13 +231,39 @@ function refresh(){const n=pool().length;$('count').textContent=`条件に合う
   $('draw').disabled=n===0;$('empty').hidden=n!==0;
   $('draw').textContent=current?'引きなおす':'ガチャを引く';}
 function fmt(s){return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
+function exerciseSegment(video){
+  const {startSec,endSec}=video.exerciseSegment??{};
+  return Number.isSafeInteger(startSec)&&Number.isSafeInteger(endSec)&&
+    0<startSec&&startSec<endSec&&endSec<video.durationSec?{startSec,endSec}:null;
+}
+function renderPlayer(autoplay){
+  const segment=exerciseSegment(current);
+  const active=settings.exerciseOnly?segment:null;
+  $('exerciseOnlyOption').hidden=!segment;
+  $('exerciseOnly').checked=settings.exerciseOnly;
+  $('meta').textContent=`難易度 ${current.difficulty==null?'表記なし':'★'+current.difficulty} ／ ${fmt(current.durationSec)}`+
+    (active?` ／ 運動区間 ${fmt(active.startSec)}〜${fmt(active.endSec)}`:'');
+  const url=new URL(`https://www.youtube-nocookie.com/embed/${encodeURIComponent(current.youtubeId)}`);
+  for(const [key,value] of Object.entries({autoplay:autoplay?1:0,fs:0,rel:0,enablejsapi:1,origin:location.origin})){
+    url.searchParams.set(key,value);
+  }
+  if(active){
+    url.searchParams.set('start',active.startSec);url.searchParams.set('end',active.endSec);
+  }
+  const frame=document.createElement('iframe');
+  frame.id='yt';frame.src=url.href;frame.title='YouTube動画';
+  frame.allow='autoplay; encrypted-media';frame.allowFullscreen=true;
+  $('playerBox').replaceChildren(frame);
+}
+$('exerciseOnly').onchange=e=>{
+  settings.exerciseOnly=e.target.checked;save();if(current)renderPlayer(false);
+};
 function draw(){
   let p=pool();if(current&&p.length>1)p=p.filter(v=>v.youtubeId!==current.youtubeId);
   if(!p.length)return;
   current=p[Math.floor(Math.random()*p.length)];
   $('result').hidden=false;$('title').textContent=current.title;
-  $('meta').textContent=`難易度 ${current.difficulty==null?'表記なし':'★'+current.difficulty} ／ ${fmt(current.durationSec)}`;
-  $('playerBox').innerHTML=`<iframe id="yt" src="https://www.youtube-nocookie.com/embed/${current.youtubeId}?autoplay=1&fs=0&rel=0&enablejsapi=1" title="YouTube動画" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+  renderPlayer(true);
   $('openApp').href=`https://www.youtube.com/watch?v=${current.youtubeId}`;
   updateFav();refresh();
 }
@@ -246,7 +274,7 @@ $('fav').onclick=()=>{if(!current)return;
   favorites.has(current.youtubeId)?favorites.delete(current.youtubeId):favorites.add(current.youtubeId);
   writeStored('zundou-favorites',[...favorites]);updateFav();refresh();};
 $('openApp').addEventListener('click',()=>{
-  const f=$('yt');if(f)f.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'*');});
+  const f=$('yt');if(f)f.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'https://www.youtube-nocookie.com');});
 const overlay=$('overlay');
 function layout(){$('playerBox').classList.toggle('portrait',innerHeight>innerWidth);}
 $('maximize').onclick=()=>{if(!current)return;overlay.classList.add('open');$('playerBox').classList.add('max');layout();};

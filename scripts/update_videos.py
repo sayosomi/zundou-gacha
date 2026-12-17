@@ -7,6 +7,7 @@ import os
 import re
 import sys
 import tempfile
+import unicodedata
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -21,6 +22,15 @@ DURATION = re.compile(
     r"P(?:(?P<days>[0-9]+)D)?"
     r"(?:T(?:(?P<hours>[0-9]+)H)?(?:(?P<minutes>[0-9]+)M)?(?:(?P<seconds>[0-9]+)S)?)?"
 )
+
+
+CHAPTER = re.compile(r"(?:(?P<hours>[0-9]{1,2}):)?(?P<minutes>[0-9]{1,3}):(?P<seconds>[0-5][0-9])\s+(?P<label>.+)")
+OPENING = re.compile(r"オープニング(?:トーク)?|OP|Opening", re.IGNORECASE)
+EXERCISE_START = re.compile(
+    r"(?:「[^」]+」|『[^』]+』)\s*(?:が\s*)?(?:スタート|開始)"
+    r"|(?:本編|運動|エクササイズ|ずんどう|曲|ダンス)(?:の)?\s*(?:スタート|開始)"
+)
+ENDING = re.compile(r"エンディング(?:トーク)?|ED|Ending", re.IGNORECASE)
 
 
 class CatalogueError(Exception):
@@ -80,6 +90,31 @@ def playlist_video_ids(get):
         page = {"pageToken": token}
 
 
+def exercise_segment(description, duration):
+    """Use only unambiguous, creator-authored chapter boundaries."""
+    if not isinstance(description, str):
+        return None
+    chapters = []
+    for line in unicodedata.normalize("NFKC", description).splitlines():
+        match = CHAPTER.fullmatch(line.strip())
+        if not match:
+            continue
+        minutes = int(match["minutes"])
+        if match["hours"] and minutes >= 60:
+            return None
+        seconds = int(match["hours"] or 0) * 3600 + minutes * 60 + int(match["seconds"])
+        if seconds >= duration or (chapters and seconds <= chapters[-1][0]):
+            return None
+        chapters.append((seconds, match["label"].strip()))
+    if not chapters or chapters[0][0] != 0 or not OPENING.fullmatch(chapters[0][1]):
+        return None
+    starts = [stamp for stamp, title in chapters[1:] if EXERCISE_START.fullmatch(title)]
+    ends = [stamp for stamp, title in chapters[1:] if ENDING.fullmatch(title)]
+    if len(starts) != 1 or len(ends) != 1 or not 0 < starts[0] < ends[0] < duration:
+        return None
+    return {"startSec": starts[0], "endSec": ends[0]}
+
+
 def build_catalogue(get):
     ids = playlist_video_ids(get)
     catalogue = []
@@ -99,12 +134,16 @@ def build_catalogue(get):
             if snippet.get("liveBroadcastContent") in ("live", "upcoming"):
                 continue
             difficulty = re.search(r"難易度★\s*([1-5])", title)
-            catalogue.append({
+            entry = {
                 "youtubeId": video_id,
                 "title": title,
                 "difficulty": int(difficulty.group(1)) if difficulty else None,
                 "durationSec": duration,
-            })
+            }
+            segment = exercise_segment(snippet.get("description"), duration)
+            if segment is not None:
+                entry["exerciseSegment"] = segment
+            catalogue.append(entry)
     if not catalogue:
         raise CatalogueError("No matching public videos were found; refusing to publish an empty catalogue.")
     return catalogue
@@ -141,7 +180,8 @@ def main(argv=None, environ=None):
     except (KeyError, TypeError, AttributeError, OSError):
         print("Unable to build the catalogue: malformed YouTube data or output write failure.", file=sys.stderr)
         return 1
-    print(f"Generated a fresh catalogue of {len(catalogue)} video(s).")
+    segment_count = sum("exerciseSegment" in video for video in catalogue)
+    print(f"Generated a fresh catalogue of {len(catalogue)} video(s); {segment_count} with a confirmed exercise segment.")
     return 0
 
 
