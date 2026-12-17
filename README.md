@@ -17,7 +17,7 @@
 
 ## 動画一覧の更新
 
-GitHub Actions は毎週月曜 10:36（日本時間）に、公式の [YouTube Data API v3](https://developers.google.com/youtube/v3) でチャンネルのアップロード一覧を確認し、動画一覧を作り直します。そのまま同じワークフローで GitHub Pages に公開するため、コミットを待つ必要はありません。
+GitHub Actions は毎週月曜 10:00（日本時間）に、公式の [YouTube Data API v3](https://developers.google.com/youtube/v3) でチャンネルのアップロード一覧を確認し、動画一覧を作り直します。そのまま同じワークフローで GitHub Pages に公開するため、コミットを待つ必要はありません。
 
 対象は、タイトルに「エクササイズ」「脂肪燃焼」「ストレッチ」のいずれかを含む、再生時間が2分（120秒）を超える公開済みの動画です。2分ちょうどまでの動画は自動で除外します。難易度はタイトルの「難易度★N」から読み取ります。APIでは Shorts と通常動画を確実に区別できないため、条件を満たす Shorts が入る場合があります。外したい動画は `excluded-video-ids.txt` に動画IDを1行ずつ追加してください。
 
