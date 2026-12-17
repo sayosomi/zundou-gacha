@@ -51,6 +51,10 @@ CHECKS = r"""
       const a=luminance(first),b=luminance(second);
       return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05);
     };
+    const fallback=document.querySelector('header #subscribeFallback');
+    ensure(fallback?.href==='https://youtube.com/@zundo-ch'&&fallback.getClientRects().length,
+      'channel link usable when external scripts are blocked');
+    ensure(!document.querySelector('header iframe'),'no widget when external scripts are blocked');
     const surface=style('.card','backgroundColor');
     ensure(style('body','backgroundColor')==='rgb(250, 244, 237)'&&surface==='rgb(255, 250, 243)','Dawn base and surface');
     ensure(contrast(style('body','color'),style('body','backgroundColor'))>=4.5,'base text contrast');
@@ -147,7 +151,10 @@ class DurationSliderTests(unittest.TestCase):
             folder = Path(path)
             source = (ROOT / "index.html").read_text(encoding="utf-8")
             (folder / "index.html").write_text(
-                source.replace("<body>", "<body>\n" + INIT).replace("</body>", CHECKS + "\n</body>"),
+                source.replace(
+                    "<head>",
+                    "<head>\n<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'unsafe-inline'\">",
+                ).replace("<body>", "<body>\n" + INIT).replace("</body>", CHECKS + "\n</body>"),
                 encoding="utf-8",
             )
             data = [
@@ -167,7 +174,8 @@ class DurationSliderTests(unittest.TestCase):
                 (folder / "narrow.html").write_text(
                     '<!doctype html><html><body><script>'
                     'addEventListener("message", e => {'
-                    'if(e.origin!==location.origin)return;'
+                    'if(e.origin!==location.origin||e.source!==document.querySelector("iframe").contentWindow'
+                    '||!["pass","fail"].includes(e.data?.durationTest))return;'
                     'document.documentElement.dataset.durationTest=e.data.durationTest;'
                     'if(e.data.failure)document.documentElement.dataset.failure=e.data.failure;'
                     '});</script><iframe title="narrow preview" src="/" width="320" height="800"></iframe></body></html>',

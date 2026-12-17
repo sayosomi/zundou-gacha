@@ -16,6 +16,12 @@
 }
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:var(--base);color:var(--text)}
 main{max-width:672px;margin:0 auto;padding:16px 14px 40px}h1{font-size:26px;margin:8px 0 4px}
+.site-header{display:flex;align-items:center;flex-wrap:wrap;column-gap:12px;row-gap:4px}
+.subscribe{display:grid;align-items:center}
+.subscribe>*{grid-area:1/1}
+.subscribe a{color:var(--pine);font-size:14px;text-underline-offset:.16em}
+.subscribe-widget iframe{display:block}
+.subscribe [hidden]{display:none}
 h1 a{color:var(--pine);text-underline-offset:.16em}h1 a:hover{color:var(--pine-hover)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px;margin:12px 0}
 fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:700;margin-bottom:8px}
@@ -56,7 +62,13 @@ footer{color:var(--secondary);font-size:13px;text-align:center;margin-top:24px}f
 </head>
 <body>
 <main>
+<header class="site-header">
 <h1><a href="https://youtube.com/@zundo-ch" aria-label="ずんどうch ずんだもんと運動!!（YouTube）" target="_blank" rel="noopener">ずんどう</a>ガチャ</h1>
+<div class="subscribe">
+  <a id="subscribeFallback" href="https://youtube.com/@zundo-ch" target="_blank" rel="noopener">YouTubeでチャンネル登録</a>
+  <div class="subscribe-widget" id="subscribeWidget"></div>
+</div>
+</header>
 
 <section class="card" aria-label="絞り込み">
 <fieldset><legend>難易度</legend><div class="chips" id="diffs"></div></fieldset>
@@ -245,6 +257,41 @@ addEventListener('resize',layout);
 addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('open'))closeOverlay();});
 fetch('videos.json').then(r=>r.json()).then(d=>{videos=d;updateDurationDomain();save();refresh();})
   .catch(()=>{$('count').textContent='動画リストを読み込めなかったよ。';});
+</script>
+<script>
+(() => {
+  const widget = document.getElementById('subscribeWidget');
+  const fallback = document.getElementById('subscribeFallback');
+  const observer = new MutationObserver(() => {
+    const frame = widget.querySelector('iframe');
+    // Google sets a usable width after its widget reports it is visible and supplies its rendered height.
+    if (!frame || frame.style.visibility !== 'visible' || parseFloat(frame.style.height) <= 1 || !frame.style.height) return;
+    frame.title = 'ずんどうch ずんだもんと運動!! のチャンネル登録';
+    if (document.activeElement === fallback) {
+      fallback.addEventListener('blur', () => { fallback.hidden = true; }, { once: true });
+    } else {
+      fallback.hidden = true;
+    }
+    observer.disconnect();
+  });
+  observer.observe(widget, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] });
+
+  const script = document.createElement('script');
+  script.src = 'https://apis.google.com/js/platform.js';
+  script.async = true;
+  script.onload = () => {
+    if (!window.gapi) return;
+    window.gapi.load('ytsubscribe', () => {
+      window.gapi.ytsubscribe.render(widget, {
+        channelid: 'UCti2uQJfv8lChiZCA6SXYEQ',
+        layout: 'default',
+        count: 'hidden',
+      });
+    });
+  };
+  script.onerror = () => observer.disconnect();
+  document.head.append(script);
+})();
 </script>
 </body>
 </html>
