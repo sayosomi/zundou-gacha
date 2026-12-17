@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ずんどうガチャ</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Hiragino Sans","Noto Sans JP",sans-serif;background:#f6f8f3;color:#21301d}
+main{max-width:672px;margin:0 auto;padding:16px 14px 40px}h1{font-size:26px;margin:8px 0 4px}.sub{color:#5a6b55;font-size:14px;margin:0 0 16px}
+.card{background:#fff;border:1px solid #dde5d8;border-radius:16px;padding:14px;margin:12px 0}
+fieldset{border:0;padding:0;margin:0 0 12px}legend{font-weight:700;margin-bottom:8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:1px solid #b9c9b2;background:#fff;border-radius:999px;padding:8px 13px;cursor:pointer;font-size:15px}
+.chip[aria-pressed="true"]{background:#4c8a3f;color:#fff;border-color:#4c8a3f}
+select{font-size:16px;padding:9px;border-radius:10px;border:1px solid #b9c9b2;background:#fff;width:100%}
+label.toggle{display:flex;gap:8px;align-items:center;font-size:16px;padding:6px 0}
+button{cursor:pointer}.primary{width:100%;border:0;border-radius:14px;background:#4c8a3f;color:#fff;font-size:20px;font-weight:700;padding:16px}
+.primary:disabled{opacity:.45}.row{display:flex;gap:10px;margin-top:10px}.row button,.row a{flex:1;text-align:center;border:1px solid #b9c9b2;background:#fff;color:#21301d;border-radius:12px;padding:12px 6px;font-size:15px;text-decoration:none}
+#title{font-size:17px;font-weight:700;line-height:1.5;margin:4px 0}.meta{color:#5a6b55;font-size:14px}
+.player{aspect-ratio:16/9;background:#000;border-radius:12px;overflow:hidden}.player iframe{width:100%;height:100%;border:0;display:block}
+#empty{color:#8a4b3f}.fav[aria-pressed="true"]{background:#fff3d6;border-color:#d9a441}
+#overlay{position:fixed;inset:0;background:#000;z-index:50;display:none}#overlay.open{display:block}
+#playerBox.max{position:fixed;z-index:51;left:50%;top:50%;transform:translate(-50%,-50%);width:100vw;height:56.25vw;max-height:100vh;max-width:177.78vh;border-radius:0}
+#playerBox.max.portrait{width:100vh;height:56.25vh;max-width:none;max-height:none;transform:translate(-50%,-50%) rotate(90deg)}
+#overlay .bar{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;z-index:52}
+#overlay .bar button{border:0;border-radius:999px;padding:10px 16px;font-size:15px;background:rgba(255,255,255,.9)}
+footer{color:#7a8a74;font-size:13px;text-align:center;margin-top:24px}footer a{color:#4c8a3f}
+</style>
+</head>
+<body>
+<main>
+<h1>ずんどうガチャ</h1>
+<p class="sub">ずんどうチャンネルの運動動画をランダムに選ぶよ。条件を選んで、ボタンを押すだけ。</p>
+
+<section class="card" aria-label="絞り込み">
+<fieldset><legend>難易度</legend><div class="chips" id="diffs"></div></fieldset>
+<fieldset><legend>再生時間</legend>
+<select id="duration">
+<option value="all">すべて</option><option value="le3">3分まで</option><option value="3to4">3〜4分</option>
+<option value="4to6">4〜6分</option><option value="6to10">6〜10分</option><option value="gt10">10分より長い</option>
+</select></fieldset>
+<label class="toggle"><input type="checkbox" id="favOnly"> お気に入りのみ</label>
+<p class="meta" id="count"></p>
+<button class="primary" id="draw">ガチャを引く</button>
+<p id="empty" hidden>条件に合う動画がないよ。絞り込みをゆるめてみて。</p>
+</section>
+
+<section class="card" id="result" hidden>
+<p id="title"></p><p class="meta" id="meta"></p>
+<div class="player" id="playerBox"></div>
+<div class="row">
+<button id="maximize">最大化</button>
+<a id="openApp" href="#" target="_blank" rel="noopener">YouTubeアプリで開く</a>
+<button id="fav" class="fav" aria-pressed="false">☆ お気に入り</button>
+</div>
+<p class="meta">「YouTubeアプリで開く」はスマホではYouTubeアプリ、PCでは新しいタブで視聴ページが開くよ。テレビに映すときはYouTube側のキャストボタンを使ってね。</p>
+</section>
+<footer>動画: <a href="https://youtube.com/@zundo-ch" target="_blank" rel="noopener">ずんどうチャンネル</a> ／ お気に入りと設定はこのブラウザにだけ保存されます</footer>
+</main>
+
+<div id="overlay" role="dialog" aria-label="最大化表示">
+<div class="bar"><button id="overlayDraw">引きなおす</button><button id="overlayClose">もどる</button></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+let videos=[],current=null;
+const settings=JSON.parse(localStorage.getItem('zundou-settings')||'{"diff":[],"duration":"all","favOnly":false}');
+let favorites=new Set(JSON.parse(localStorage.getItem('zundou-favorites')||'[]'));
+const diffLabels=[['1','★1'],['2','★2'],['3','★3'],['4','★4'],['5','★5'],['none','表記なし']];
+for(const [v,label] of diffLabels){
+  const b=document.createElement('button');b.className='chip';b.textContent=label;b.dataset.v=v;
+  b.setAttribute('aria-pressed',settings.diff.includes(v));
+  b.onclick=()=>{const on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on);
+    settings.diff=on?[...settings.diff,v]:settings.diff.filter(x=>x!==v);save();refresh();};
+  $('diffs').appendChild(b);
+}
+$('duration').value=settings.duration;$('favOnly').checked=settings.favOnly;
+$('duration').onchange=e=>{settings.duration=e.target.value;save();refresh();};
+$('favOnly').onchange=e=>{settings.favOnly=e.target.checked;save();refresh();};
+function save(){localStorage.setItem('zundou-settings',JSON.stringify(settings));}
+function inDuration(s){const d=settings.duration;
+  return d==='all'||(d==='le3'&&s<=180)||(d==='3to4'&&s>180&&s<=240)||(d==='4to6'&&s>240&&s<=360)||(d==='6to10'&&s>360&&s<=600)||(d==='gt10'&&s>600);}
+function pool(){return videos.filter(v=>
+  (!settings.diff.length||settings.diff.includes(v.difficulty==null?'none':String(v.difficulty)))&&
+  inDuration(v.durationSec)&&(!settings.favOnly||favorites.has(v.youtubeId)));}
+function refresh(){const n=pool().length;$('count').textContent=`条件に合う動画: ${n}本`;
+  $('draw').disabled=n===0;$('empty').hidden=n!==0;
+  $('draw').textContent=current?'引きなおす':'ガチャを引く';}
+function fmt(s){return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
+function draw(){
+  let p=pool();if(current&&p.length>1)p=p.filter(v=>v.youtubeId!==current.youtubeId);
+  if(!p.length)return;
+  current=p[Math.floor(Math.random()*p.length)];
+  $('result').hidden=false;$('title').textContent=current.title;
+  $('meta').textContent=`難易度 ${current.difficulty==null?'表記なし':'★'+current.difficulty} ／ ${fmt(current.durationSec)}`;
+  $('playerBox').innerHTML=`<iframe id="yt" src="https://www.youtube-nocookie.com/embed/${current.youtubeId}?autoplay=1&fs=0&rel=0&enablejsapi=1" title="YouTube動画" allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+  $('openApp').href=`https://www.youtube.com/watch?v=${current.youtubeId}`;
+  updateFav();refresh();
+}
+function updateFav(){const on=current&&favorites.has(current.youtubeId);
+  $('fav').setAttribute('aria-pressed',!!on);$('fav').textContent=on?'★ お気に入り':'☆ お気に入り';}
+$('draw').onclick=draw;
+$('fav').onclick=()=>{if(!current)return;
+  favorites.has(current.youtubeId)?favorites.delete(current.youtubeId):favorites.add(current.youtubeId);
+  localStorage.setItem('zundou-favorites',JSON.stringify([...favorites]));updateFav();refresh();};
+$('openApp').addEventListener('click',()=>{
+  const f=$('yt');if(f)f.contentWindow.postMessage(JSON.stringify({event:'command',func:'pauseVideo',args:[]}),'*');});
+const overlay=$('overlay');
+function layout(){$('playerBox').classList.toggle('portrait',innerHeight>innerWidth);}
+$('maximize').onclick=()=>{if(!current)return;overlay.classList.add('open');$('playerBox').classList.add('max');layout();};
+function closeOverlay(){overlay.classList.remove('open');$('playerBox').classList.remove('max','portrait');}
+$('overlayClose').onclick=closeOverlay;
+$('overlayDraw').onclick=()=>{draw();layout();};
+addEventListener('resize',layout);
+addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('open'))closeOverlay();});
+fetch('videos.json').then(r=>r.json()).then(d=>{videos=d;refresh();})
+  .catch(()=>{$('count').textContent='動画リストを読み込めなかったよ。';});
+</script>
+</body>
+</html>
