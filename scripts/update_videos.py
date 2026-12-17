@@ -46,6 +46,9 @@ EXERCISE_START = re.compile(
 # the known opener, but unlike an explicit exercise start it is not searched
 # for in the rest of the chapter list.
 NAMED_START = re.compile(r".+\s+(?:スタート|開始)[!]?", re.IGNORECASE)
+STORY_EXERCISE_START = re.compile(
+    r"(?:(?:.+\s+)?メインテーマ|(?:運動|エクササイズ)(?:の)?)\s*(?:スタート|開始)[!]?"
+)
 NON_EXERCISE = re.compile(r"広告|CM|スポンサー|提供|予告|告知|宣伝|休憩|エンディング", re.IGNORECASE)
 
 
@@ -132,8 +135,24 @@ def exercise_segment(description, duration):
         opening_anchored |= bool(seconds <= 10 and OPENING.fullmatch(title))
         chapters.append((seconds, title))
     # The creator sometimes gives the song's intro a timestamp a few seconds in.
-    if not chapters or chapters[0][0] > 10 or not OPENING.fullmatch(chapters[0][1]):
+    if not chapters or chapters[0][0] > 10:
         return None
+    if not OPENING.fullmatch(chapters[0][1]):
+        # A story may have named scenes rather than an opening label. A single
+        # explicit exercise/main-theme start can still establish the beginning
+        # on an ordered chapter list anchored at 0:00. Never infer its ending.
+        if chapters[0][0] != 0 or any(OPENING.fullmatch(title) for _, title in chapters[1:]):
+            return None
+        starts = [(stamp, title) for stamp, title in chapters if STORY_EXERCISE_START.fullmatch(title)]
+        if len(starts) != 1 or starts[0][0] <= 0:
+            return None
+        start, _ = starts[0]
+        if any(
+            ENDING.fullmatch(title) or CLEAR.fullmatch(title) or NON_EXERCISE.search(title)
+            for stamp, title in chapters if stamp <= start
+        ):
+            return None
+        return {"startSec": start}
     if any(OPENING.fullmatch(title) for _, title in chapters[1:]):
         return None
     endings = [index for index, (_, title) in enumerate(chapters) if ENDING.fullmatch(title)]
