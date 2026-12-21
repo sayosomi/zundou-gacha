@@ -50,6 +50,11 @@ STORY_EXERCISE_START = re.compile(
     r"(?:(?:.+\s+)?メインテーマ|(?:運動|エクササイズ)(?:の)?)\s*(?:スタート|開始)[!]?"
 )
 NON_EXERCISE = re.compile(r"広告|CM|スポンサー|提供|予告|告知|宣伝|休憩|エンディング", re.IGNORECASE)
+# Creator chapters can mislabel the actual exercise start; verified by hand.
+SEGMENT_OVERRIDES = {
+    # 「シスターに懺悔を」: chapters say 0:26, but exercise starts at 0:00.
+    "zRhnjNxwWe8": {"startSec": 0, "endSec": 287},
+}
 
 
 class CatalogueError(Exception):
@@ -217,7 +222,7 @@ def build_catalogue(get):
                 "difficulty": int(difficulty.group(1)) if difficulty else None,
                 "durationSec": duration,
             }
-            segment = exercise_segment(snippet.get("description"), duration)
+            segment = SEGMENT_OVERRIDES.get(video_id) or exercise_segment(snippet.get("description"), duration)
             if segment is not None:
                 entry["exerciseSegment"] = segment
             catalogue.append(entry)
