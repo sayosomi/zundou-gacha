@@ -256,6 +256,7 @@ function renderPlayer(autoplay){
     url.searchParams.set('start',active.startSec);
     if(active.endSec!==undefined)url.searchParams.set('end',active.endSec);
   }
+  $('openApp').href=`https://www.youtube.com/watch?v=${current.youtubeId}`+(active?`&t=${active.startSec}s`:'');
   const frame=document.createElement('iframe');
   frame.id='yt';frame.src=url.href;frame.title='YouTube動画';
   frame.allow='autoplay; encrypted-media';frame.allowFullscreen=true;
@@ -270,7 +271,6 @@ function draw(){
   current=p[Math.floor(Math.random()*p.length)];
   $('result').hidden=false;$('title').textContent=current.title;
   renderPlayer(true);
-  $('openApp').href=`https://www.youtube.com/watch?v=${current.youtubeId}`;
   updateFav();refresh();
 }
 function updateFav(){const on=current&&favorites.has(current.youtubeId);
