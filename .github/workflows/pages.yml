@@ -6,8 +6,10 @@ on:
   pull_request:
     branches: [main]
   schedule:
-    # 毎週月曜 09:58 JST (= 00:58 UTC)
-    - cron: "58 0 * * 1"
+    # 毎週月曜 04:37 JST (= 日曜 19:37 UTC)。混雑する時間帯を避ける
+    - cron: "37 19 * * 0"
+    # 予備: 毎週月曜 05:37 JST (= 日曜 20:37 UTC)
+    - cron: "37 20 * * 0"
   workflow_dispatch:
 
 permissions: {}
