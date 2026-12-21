@@ -233,7 +233,7 @@ function refresh(){const n=pool().length;$('count').textContent=`条件に合う
 function fmt(s){return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;}
 function exerciseSegment(video){
   const {startSec,endSec}=video.exerciseSegment??{};
-  if(!Number.isSafeInteger(startSec)||startSec<=0||startSec>=video.durationSec)return null;
+  if(!Number.isSafeInteger(startSec)||startSec<0||startSec>=video.durationSec)return null;
   if(endSec===undefined)return {startSec};
   return Number.isSafeInteger(endSec)&&startSec<endSec&&endSec<video.durationSec?{startSec,endSec}:null;
 }
@@ -243,7 +243,8 @@ function renderPlayer(autoplay){
   $('exerciseOnlyOption').hidden=!segment;
   $('exerciseOnly').checked=settings.exerciseOnly;
   $('exerciseOnlyLabel').textContent=segment?.endSec===undefined?
-    'オープニングだけスキップ':'オープニング・エンディングをスキップ';
+    'オープニングだけスキップ':segment?.startSec===0?
+    'エンディングだけスキップ':'オープニング・エンディングをスキップ';
   $('meta').textContent=`難易度 ${current.difficulty==null?'表記なし':'★'+current.difficulty} ／ ${fmt(current.durationSec)}`+
     (active?(active.endSec===undefined?` ／ ${fmt(active.startSec)}から最後まで再生`:
       ` ／ 運動区間 ${fmt(active.startSec)}〜${fmt(active.endSec)}`):
