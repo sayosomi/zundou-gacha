@@ -44,7 +44,10 @@ jobs:
       - name: YouTube APIから取得できることだけを確認（公開なし）
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
-        run: python scripts/update_videos.py --output "$RUNNER_TEMP/zundou-videos.json"
+        run: >-
+          python scripts/update_videos.py
+          --output "$RUNNER_TEMP/zundou-videos.json"
+          --unknown-report "$RUNNER_TEMP/unknown-endings.md"
 
   build:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -52,6 +55,8 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      # エンディング不明の動画を知らせる Issue の作成・更新・クローズ用
+      issues: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -61,8 +66,33 @@ jobs:
         env:
           YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
-          python scripts/update_videos.py --output _site/videos.json
+          python scripts/update_videos.py --output _site/videos.json \
+            --unknown-report "$RUNNER_TEMP/unknown-endings.md"
           cp index.html favicon.png _site/
+      # 週次更新（予備実行では重複させない）と手動実行のときだけ Issue で知らせる。
+      # push のたびには立てない（ジョブサマリーと警告ログには常に出る）。
+      # 通知に失敗しても公開は止めない。
+      - name: エンディング不明の動画を Issue で知らせる
+        if: github.event_name == 'workflow_dispatch' || github.event.schedule == '37 19 * * 0'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPORT: ${{ runner.temp }}/unknown-endings.md
+        run: |
+          title='エンディング不明の動画があります（手動確認待ち）'
+          number=$(gh issue list --state open --limit 100 --json number,title \
+            | TITLE="$title" python3 -c 'import json,os,sys; print(next((str(i["number"]) for i in json.load(sys.stdin) if i["title"] == os.environ["TITLE"]), ""))')
+          if [ -s "$REPORT" ]; then
+            if [ -n "$number" ]; then
+              gh issue edit "$number" --body-file "$REPORT"
+              gh issue comment "$number" --body '週次更新でもまだエンディング不明の動画が残っています。本文を最新のリストに更新しました。'
+            else
+              gh issue create --title "$title" --body-file "$REPORT"
+            fi
+          elif [ -n "$number" ]; then
+            gh issue comment "$number" --body 'エンディング不明の動画は無くなりました。自動で閉じます。'
+            gh issue close "$number"
+          fi
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
