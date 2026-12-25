@@ -22,7 +22,7 @@ CHROME = os.environ.get("CHROME_BIN") or shutil.which("google-chrome") or (
 INIT = """
 <script>
 if(!sessionStorage.getItem('duration-test-reloading')){
-  localStorage.setItem('zundou-settings',JSON.stringify({diff:[],duration:'3to4',favOnly:false}));
+  localStorage.setItem('zundou-settings',JSON.stringify({diff:[],duration:'3to4',favOnly:false,autoplay:false}));
   localStorage.setItem('zundou-favorites',JSON.stringify(['first','third']));
 }
 </script>
@@ -41,7 +41,7 @@ CHECKS = r"""
   };
   try{
     const reloaded=sessionStorage.getItem('duration-test-reloading')==='yes';
-    for(let n=0;n<40&&count()!==(reloaded?1:2);n++)await wait(25);
+    for(let n=0;n<40&&count()!==(reloaded?1:4);n++)await wait(25);
     const style=(selector,property)=>getComputedStyle(document.querySelector(selector))[property];
     const luminance=color=>color.match(/\d+/g).map(Number).slice(0,3).reduce((sum,value,i)=>{
       const channel=value/255;
@@ -68,8 +68,8 @@ CHECKS = r"""
     ensure(style('.player','backgroundColor')==='rgb(0, 0, 0)','black media letterboxing preserved');
     ensure(document.documentElement.scrollWidth<=innerWidth,'no horizontal overflow');
     if(window.parent!==window)ensure(innerWidth===320,'narrow viewport rendered at 320 CSS px');
-    const lower=document.querySelector('input[aria-label="最短再生時間"]');
-    const upper=document.querySelector('input[aria-label="最長再生時間"]');
+    const lower=document.querySelector('input[aria-label="最短運動時間"]');
+    const upper=document.querySelector('input[aria-label="最長運動時間"]');
     const reset=document.querySelector('#resetDuration');
     ensure(lower&&upper,'accessible lower and upper controls');
     if(reloaded){
@@ -78,13 +78,18 @@ CHECKS = r"""
       ensure(document.querySelector('.chip[data-v="3"]').getAttribute('aria-pressed')==='true','saved difficulty restored after reload');
       ensure(document.querySelector('#favOnly').checked,'saved favorites-only control restored after reload');
       ensure(localStorage.getItem('zundou-favorites')==='["first","third"]','both favorite IDs restored after reload');
+      ensure(!document.querySelector('#autoplay').checked,'saved autoplay-off preference restored after reload');
       document.querySelector('#draw').click();
       const query=new URL(document.querySelector('#yt').src).searchParams;
+      ensure(query.get('autoplay')==='0','drawn video starts paused when autoplay is off');
       ensure(!query.has('start')&&!query.has('end')&&!document.querySelector('#exerciseOnly').checked,'full-playback preference is restored');
     }else{
-      ensure(count()===2,'legacy 3–4 minutes excludes 180 and 241 while accepting 181 and 240');
-      ensure(value('durationMinText')==='3:01'&&value('durationMaxText')==='4:00','visible exact limits');
+      ensure(count()===4&&reset.disabled,'legacy total-length range resets instead of being reinterpreted');
+      ensure(value('durationMinText')==='3:00'&&value('durationMaxText')==='4:01','scale uses exercise lengths, not total lengths');
       ensure(lower.min==='180'&&upper.max==='241','scale uses the actual catalogue');
+      input(lower,181);input(upper,240);
+      ensure(count()===2,'exercise-time range excludes 180 and 241 while accepting 181 and 240');
+      ensure(value('durationMinText')==='3:01'&&value('durationMaxText')==='4:00','visible exact limits');
       ensure(lower.getAttribute('aria-valuetext')==='3分1秒','spoken lower limit');
       ensure(!document.querySelector('main').textContent.includes('ボタンを押すだけ。'),'requested intro removed');
       ensure(!document.querySelector('#result').textContent.includes('キャストボタン'),'requested youtube note removed');
@@ -114,7 +119,7 @@ CHECKS = r"""
       ensure(count()===2,'favorites remain available after reset');
       ensure(localStorage.getItem('zundou-favorites')==='["first","third"]','saved favorites not overwritten');
       const settings=JSON.parse(localStorage.getItem('zundou-settings'));
-      ensure(settings.duration.min===null&&settings.duration.max===null&&settings.favOnly,'numeric range and other settings persist');
+      ensure(settings.duration.min===null&&settings.duration.max===null&&settings.durationBasis==='exercise'&&settings.favOnly,'numeric range and other settings persist');
       input(lower,181);
       input(upper,240);
       document.querySelector('.chip[data-v="2"]').click();
@@ -124,9 +129,10 @@ CHECKS = r"""
       ensure(count()===1,'all filter categories applied together');
       const playerQuery=()=>new URL(document.querySelector('#yt').src).searchParams;
       document.querySelector('#draw').click();
-      ensure(playerQuery().get('start')==='8'&&playerQuery().get('end')==='215','exercise chapter passed to official player');
+      ensure(playerQuery().get('start')==='8'&&playerQuery().get('end')==='248','exercise chapter passed to official player');
       ensure(document.querySelector('#openApp').href==='https://www.youtube.com/watch?v=third','external YouTube link keeps full video');
-      ensure(document.querySelector('#meta').textContent.includes('0:08〜3:35'),'exercise interval is displayed');
+      ensure(document.querySelector('#meta').textContent.includes('運動時間 4:00'),'exercise length is displayed');
+      ensure(document.querySelector('#meta').textContent.includes('0:08〜4:08'),'exercise interval is displayed');
       document.querySelector('#exerciseOnly').click();
       ensure(!playerQuery().has('start')&&!playerQuery().has('end')&&playerQuery().get('autoplay')==='0','full playback can be restored without surprise autoplay');
       document.querySelector('#exerciseOnly').click();
@@ -138,9 +144,10 @@ CHECKS = r"""
       document.querySelector('#favOnly').click();
       input(lower,181);input(upper,181);
       document.querySelector('#draw').click();
-      ensure(playerQuery().get('start')==='6'&&!playerQuery().has('end'),'start-only passes no end to YouTube');
+      ensure(playerQuery().get('start')==='219'&&!playerQuery().has('end'),'start-only passes no end to YouTube');
       ensure(document.querySelector('#exerciseOnlyLabel').textContent==='オープニングだけスキップ','start-only option is accurately labelled');
-      ensure(document.querySelector('#meta').textContent.includes('0:06から最後まで再生'),'start-only metadata explains playback');
+      ensure(document.querySelector('#meta').textContent.includes('3:39から最後まで再生'),'start-only metadata explains playback');
+      ensure(document.querySelector('#meta').textContent.includes('エンディング不明のため目安'),'unknown ending is labelled as an estimate');
       document.querySelector('#exerciseOnly').click();
       ensure(!playerQuery().has('start')&&!playerQuery().has('end')&&playerQuery().get('autoplay')==='0','start-only can restore full playback');
       document.querySelector('#exerciseOnly').click();
@@ -193,11 +200,11 @@ class DurationSliderTests(unittest.TestCase):
             data = [
                 {"youtubeId": video_id, "durationSec": duration, "title": video_id, "difficulty": difficulty}
                 for video_id, duration, difficulty in (
-                    ("first", 180, None), ("second", 181, 2), ("third", 240, 3), ("fourth", 241, 3)
+                    ("first", 180, None), ("second", 400, 2), ("third", 500, 3), ("fourth", 241, 3)
                 )
             ]
-            data[1]['exerciseSegment'] = {'startSec': 6}
-            data[2]['exerciseSegment'] = {'startSec': 8, 'endSec': 215}
+            data[1]['exerciseSegment'] = {'startSec': 219}
+            data[2]['exerciseSegment'] = {'startSec': 8, 'endSec': 248}
             (folder / "videos.json").write_text(json.dumps(data), encoding="utf-8")
             handler = functools.partial(SilentHandler, directory=folder)
             server = cleanup.enter_context(http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler))

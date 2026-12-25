@@ -72,19 +72,20 @@ footer{color:var(--secondary);font-size:13px;text-align:center;margin-top:24px}f
 
 <section class="card" aria-label="絞り込み">
 <fieldset><legend>難易度</legend><div class="chips" id="diffs"></div></fieldset>
-<fieldset><legend>再生時間</legend>
+<fieldset><legend>運動時間</legend>
 <div class="duration-values">
   <span>最短 <output id="durationMinText" for="durationMin">—</output></span>
-  <button class="duration-reset" id="resetDuration" type="button" disabled>再生時間をリセット</button>
+  <button class="duration-reset" id="resetDuration" type="button" disabled>運動時間をリセット</button>
   <span>最長 <output id="durationMaxText" for="durationMax">—</output></span>
 </div>
 <div class="duration-range" id="durationRange">
   <div class="duration-track" aria-hidden="true"></div>
-  <input type="range" id="durationMin" aria-label="最短再生時間" min="0" max="1" value="0" step="1" disabled>
-  <input type="range" id="durationMax" aria-label="最長再生時間" min="0" max="1" value="1" step="1" disabled>
+  <input type="range" id="durationMin" aria-label="最短運動時間" min="0" max="1" value="0" step="1" disabled>
+  <input type="range" id="durationMax" aria-label="最長運動時間" min="0" max="1" value="1" step="1" disabled>
 </div>
 </fieldset>
 <label class="toggle"><input type="checkbox" id="favOnly"> お気に入りのみ</label>
+<label class="toggle"><input type="checkbox" id="autoplay"> 引いたらすぐ再生する</label>
 <p class="meta" id="count"></p>
 <button class="primary" id="draw">ガチャを引く</button>
 <p id="empty" hidden>条件に合う動画がないよ。絞り込みをゆるめてみて。</p>
@@ -134,8 +135,12 @@ function durationRangeFor(value){
 const stored=readStored('zundou-settings',{});
 const settings={
   diff:Array.isArray(stored.diff)?stored.diff:[],
-  duration:durationRangeFor(stored.duration),favOnly:stored.favOnly===true,
-  exerciseOnly:stored.exerciseOnly!==false
+  // Ranges saved before this change were based on total video length, so
+  // they cannot be reinterpreted as exercise time; start from the full range.
+  duration:stored.durationBasis==='exercise'?durationRangeFor(stored.duration):{min:null,max:null},
+  durationBasis:'exercise',favOnly:stored.favOnly===true,
+  exerciseOnly:stored.exerciseOnly!==false,
+  autoplay:stored.autoplay!==false
 };
 const savedFavorites=readStored('zundou-favorites',[]);
 let favorites=new Set(Array.isArray(savedFavorites)?savedFavorites:[]);
@@ -149,6 +154,8 @@ for(const [v,label] of diffLabels){
 }
 $('favOnly').checked=settings.favOnly;
 $('favOnly').onchange=e=>{settings.favOnly=e.target.checked;save();refresh();};
+$('autoplay').checked=settings.autoplay;
+$('autoplay').onchange=e=>{settings.autoplay=e.target.checked;save();};
 function writeStored(key,value){
   try{localStorage.setItem(key,JSON.stringify(value));}
   catch{/* keep the controls usable if storage is unavailable */}
@@ -159,8 +166,9 @@ let durationDomain=null,durationLast='min';
 function updateDurationDomain(){
   let min=Infinity,max=-Infinity;
   for(const video of videos){
-    if(!Number.isSafeInteger(video.durationSec)||video.durationSec<0)continue;
-    min=Math.min(min,video.durationSec);max=Math.max(max,video.durationSec);
+    const seconds=exerciseSeconds(video);
+    if(seconds===null)continue;
+    min=Math.min(min,seconds);max=Math.max(max,seconds);
   }
   if(!Number.isFinite(min))return;
   // Keep saved bounds visible even if a later refresh removes videos at those times.
@@ -226,7 +234,7 @@ function inDuration(s){
 }
 function pool(){return videos.filter(v=>
   (!settings.diff.length||settings.diff.includes(v.difficulty==null?'none':String(v.difficulty)))&&
-  inDuration(v.durationSec)&&(!settings.favOnly||favorites.has(v.youtubeId)));}
+  inDuration(exerciseSeconds(v)??-1)&&(!settings.favOnly||favorites.has(v.youtubeId)));}
 function refresh(){const n=pool().length;$('count').textContent=`条件に合う動画: ${n}本`;
   $('draw').disabled=n===0;$('empty').hidden=n!==0;
   $('draw').textContent=current?'引きなおす':'ガチャを引く';}
@@ -237,6 +245,15 @@ function exerciseSegment(video){
   if(endSec===undefined)return {startSec};
   return Number.isSafeInteger(endSec)&&startSec<endSec&&endSec<video.durationSec?{startSec,endSec}:null;
 }
+// Filtering and display use the exercise segment length. When the ending is
+// unknown, the start-to-end-of-video length is an upper-bound estimate; when
+// even the start is unknown, the whole video length is the estimate.
+function exerciseSeconds(video){
+  if(!Number.isSafeInteger(video.durationSec)||video.durationSec<0)return null;
+  const segment=exerciseSegment(video);
+  if(!segment)return video.durationSec;
+  return (segment.endSec??video.durationSec)-segment.startSec;
+}
 function renderPlayer(autoplay){
   const segment=exerciseSegment(current);
   const active=settings.exerciseOnly?segment:null;
@@ -245,7 +262,9 @@ function renderPlayer(autoplay){
   $('exerciseOnlyLabel').textContent=segment?.endSec===undefined?
     'オープニングだけスキップ':segment?.startSec===0?
     'エンディングだけスキップ':'オープニング・エンディングをスキップ';
-  $('meta').textContent=`難易度 ${current.difficulty==null?'表記なし':'★'+current.difficulty} ／ ${fmt(current.durationSec)}`+
+  const seconds=exerciseSeconds(current);
+  $('meta').textContent=`難易度 ${current.difficulty==null?'表記なし':'★'+current.difficulty} ／ 運動時間 ${fmt(seconds)}`+
+    (segment?.endSec===undefined?'（エンディング不明のため目安）':'')+
     (active?(active.endSec===undefined?` ／ ${fmt(active.startSec)}から最後まで再生`:
       ` ／ 運動区間 ${fmt(active.startSec)}〜${fmt(active.endSec)}`):
       settings.exerciseOnly&&!segment?' ／ 区間を特定できないため全編':'');
@@ -270,7 +289,7 @@ function draw(){
   if(!p.length)return;
   current=p[Math.floor(Math.random()*p.length)];
   $('result').hidden=false;$('title').textContent=current.title;
-  renderPlayer(true);
+  renderPlayer(settings.autoplay);
   $('openApp').href=`https://www.youtube.com/watch?v=${current.youtubeId}`;
   updateFav();refresh();
 }
