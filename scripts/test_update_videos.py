@@ -231,6 +231,59 @@ class CatalogueTests(unittest.TestCase):
         with self.assertRaisesRegex(update.CatalogueError, "invalid pagination token"):
             update.build_catalogue(get)
 
+    def test_segment_overrides_are_the_hand_verified_ones(self):
+        self.assertEqual(update.SEGMENT_OVERRIDES, {
+            "zRhnjNxwWe8": {"startSec": 0, "endSec": 287},
+            "mXlS1xNmggo": {"startSec": 14, "endSec": 2035},
+            "MZNrHra2WYc": {"startSec": 63, "endSec": 252},
+            "XC-k-XB-Tek": {"startSec": 34, "endSec": 173},
+        })
+
+    def test_unknown_ending_report_lists_start_only_and_segmentless_videos(self):
+        catalogue = [
+            {"youtubeId": "known000001", "title": "確定", "durationSec": 300,
+             "exerciseSegment": {"startSec": 10, "endSec": 250}},
+            {"youtubeId": "startonly01", "title": "開始だけ", "durationSec": 350,
+             "exerciseSegment": {"startSec": 63}},
+            {"youtubeId": "nosegment01", "title": "区間なし", "durationSec": 3725},
+        ]
+        self.assertEqual(
+            [video["youtubeId"] for video in update.unknown_ending_videos(catalogue)],
+            ["startonly01", "nosegment01"],
+        )
+        report = update.unknown_ending_report(update.unknown_ending_videos(catalogue))
+        self.assertIn("エンディング不明の動画が 2 本", report)
+        self.assertIn("[開始だけ](https://www.youtube.com/watch?v=startonly01)"
+                      "（開始 1:03 は判明、終了不明／動画全体 5:50）", report)
+        self.assertIn("[区間なし](https://www.youtube.com/watch?v=nosegment01)"
+                      "（開始・終了とも不明／動画全体 1:02:05）", report)
+        self.assertIn("SEGMENT_OVERRIDES", report)
+        self.assertEqual(update.unknown_ending_report([]), "")
+
+    def test_report_unknown_endings_writes_summary_report_and_warnings(self):
+        catalogue = [
+            {"youtubeId": "startonly01", "title": "開始だけ", "durationSec": 350,
+             "exerciseSegment": {"startSec": 63}},
+        ]
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            summary, report = root / "summary.md", root / "report.md"
+            with redirect_stdout(io.StringIO()) as stdout:
+                videos = update.report_unknown_endings(
+                    catalogue, {"GITHUB_STEP_SUMMARY": str(summary)}, report)
+            self.assertEqual([video["youtubeId"] for video in videos], ["startonly01"])
+            self.assertIn("::warning title=エンディング不明の動画::開始だけ", stdout.getvalue())
+            self.assertIn("## ⚠️ エンディング不明の動画", summary.read_text(encoding="utf-8"))
+            self.assertIn("開始だけ", report.read_text(encoding="utf-8"))
+            # Resolved: the report file is emptied (so the workflow can close
+            # the issue) and the summary says there are none.
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(update.report_unknown_endings(
+                    [], {"GITHUB_STEP_SUMMARY": str(summary)}, report), [])
+            self.assertEqual(report.read_text(encoding="utf-8"), "")
+            self.assertIn("エンディング不明の動画はありません。",
+                          summary.read_text(encoding="utf-8"))
+
     def test_youtube_duration(self):
         for text, expected in {
             "PT1M": 60, "PT2M": 120, "PT2M1S": 121, "PT2H3M4S": 7384, "P1DT1S": 86401, "P0D": 0,

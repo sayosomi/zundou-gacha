@@ -51,9 +51,18 @@ STORY_EXERCISE_START = re.compile(
 )
 NON_EXERCISE = re.compile(r"広告|CM|スポンサー|提供|予告|告知|宣伝|休憩|エンディング", re.IGNORECASE)
 # Creator chapters can mislabel the actual exercise start; verified by hand.
+# Also used when chapters reveal the start but no unambiguous ending: the
+# weekly workflow reports such videos (see unknown_ending_videos) so a human
+# can check the ending and add the verified segment here.
 SEGMENT_OVERRIDES = {
     # 「シスターに懺悔を」: chapters say 0:26, but exercise starts at 0:00.
     "zRhnjNxwWe8": {"startSec": 0, "endSec": 287},
+    # クロノトリガーメドレー: exercise 0:14-33:55, verified by hand.
+    "mXlS1xNmggo": {"startSec": 14, "endSec": 2035},
+    # 名探偵コナンのテーマ: exercise 1:03-4:12, verified by hand.
+    "MZNrHra2WYc": {"startSec": 63, "endSec": 252},
+    # テレパシ: exercise 0:34-2:53, verified by hand.
+    "XC-k-XB-Tek": {"startSec": 34, "endSec": 173},
 }
 
 
@@ -231,6 +240,88 @@ def build_catalogue(get):
     return catalogue
 
 
+def unknown_ending_videos(catalogue):
+    """Videos whose exercise ending could not be determined from chapters.
+
+    Covers both start-only segments and videos with no segment at all; in
+    either case the page can only play through to the end of the video.
+    """
+    return [
+        video for video in catalogue
+        if "endSec" not in video.get("exerciseSegment", {})
+    ]
+
+
+def format_timestamp(seconds):
+    hours, remainder = divmod(seconds, 3600)
+    minutes, secs = divmod(remainder, 60)
+    if hours:
+        return f"{hours}:{minutes:02d}:{secs:02d}"
+    return f"{minutes}:{secs:02d}"
+
+
+def unknown_ending_report(videos):
+    """Markdown report of unknown-ending videos, or "" when there are none."""
+    if not videos:
+        return ""
+    lines = [
+        f"エンディング不明の動画が {len(videos)} 本あります。"
+        "概要欄の章立てからは運動区間の終わりが確定できなかったため、"
+        "ページでは最後まで再生されます（運動時間の絞り込みも目安になります）。",
+        "",
+        "各動画で運動の開始・終了時刻を確認し、"
+        "`scripts/update_videos.py` の `SEGMENT_OVERRIDES` に追加してください。"
+        "追加後にこの Issue を閉じても、まだ不明な動画が残っていれば"
+        "次回の週次更新で再び通知されます。不明な動画が無くなれば自動で閉じます。",
+        "",
+    ]
+    for video in videos:
+        segment = video.get("exerciseSegment", {})
+        if "startSec" in segment:
+            detail = f"開始 {format_timestamp(segment['startSec'])} は判明、終了不明"
+        else:
+            detail = "開始・終了とも不明"
+        lines.append(
+            f"- [{video['title']}](https://www.youtube.com/watch?v={video['youtubeId']})"
+            f"（{detail}／動画全体 {format_timestamp(video['durationSec'])}）"
+        )
+    return "\n".join(lines) + "\n"
+
+
+def report_unknown_endings(catalogue, environ, report_path=None):
+    """Surface unknown-ending videos in the log, job summary and report file.
+
+    Returns the list of such videos. The report file is always written when a
+    path is given (empty when there are none) so the workflow can tell
+    "resolved" apart from "not checked".
+    """
+    videos = unknown_ending_videos(catalogue)
+    report = unknown_ending_report(videos)
+    for video in videos:
+        # GitHub Actions annotation syntax; harmless in a plain local log.
+        print(
+            f"::warning title=エンディング不明の動画::"
+            f"{video['title']} (https://www.youtube.com/watch?v={video['youtubeId']})"
+        )
+    if videos:
+        print(f"WARNING: {len(videos)} video(s) have an unknown exercise ending; "
+              "see the job summary / issue for the list.")
+    summary_path = environ.get("GITHUB_STEP_SUMMARY", "").strip()
+    if summary_path:
+        try:
+            with open(summary_path, "a", encoding="utf-8") as summary:
+                if videos:
+                    summary.write("## ⚠️ エンディング不明の動画\n\n" + report)
+                else:
+                    summary.write("エンディング不明の動画はありません。\n")
+        except OSError:
+            print("Could not write the GitHub job summary.", file=sys.stderr)
+    if report_path is not None:
+        report_path.parent.mkdir(parents=True, exist_ok=True)
+        report_path.write_text(report, encoding="utf-8")
+    return videos
+
+
 def write_catalogue(path, catalogue):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = None
@@ -248,8 +339,14 @@ def write_catalogue(path, catalogue):
 def main(argv=None, environ=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True, help="output videos.json (e.g. _site/videos.json)")
+    parser.add_argument(
+        "--unknown-report", type=Path,
+        help="write a Markdown report of videos with an unknown exercise ending "
+             "(empty file when there are none)",
+    )
     args = parser.parse_args(argv)
-    api_key = (os.environ if environ is None else environ).get("YOUTUBE_API_KEY", "").strip()
+    environ = os.environ if environ is None else environ
+    api_key = environ.get("YOUTUBE_API_KEY", "").strip()
     if not api_key:
         print("YOUTUBE_API_KEY is missing; configure the YouTube Data API v3 key before refreshing.", file=sys.stderr)
         return 1
@@ -264,6 +361,12 @@ def main(argv=None, environ=None):
         return 1
     segment_count = sum("exerciseSegment" in video for video in catalogue)
     print(f"Generated a fresh catalogue of {len(catalogue)} video(s); {segment_count} with a confirmed exercise segment.")
+    # Never block publishing on the report: an unknown ending only means the
+    # page plays that video to the end until a human adds an override.
+    try:
+        report_unknown_endings(catalogue, environ, args.unknown_report)
+    except OSError:
+        print("Could not write the unknown-ending report.", file=sys.stderr)
     return 0
 
 
